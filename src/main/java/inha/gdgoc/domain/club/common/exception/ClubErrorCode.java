@@ -17,6 +17,7 @@ public enum ClubErrorCode implements ErrorCode {
   NOT_CLUB_MEMBER(HttpStatus.FORBIDDEN, "이 소모임의 멤버만 할 수 있습니다."),
   NOT_CLUB_LEADER(HttpStatus.FORBIDDEN, "이 소모임의 리더만 할 수 있습니다."),
   TERM_NOT_FOUND(HttpStatus.BAD_REQUEST, "기수가 없습니다. 운영진에게 기수를 먼저 만들어 달라고 요청해 주세요."),
+  TERM_CLOSED(HttpStatus.CONFLICT, "지난 학기 소모임은 수정할 수 없습니다."),
   USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
   NOT_RECRUITING(HttpStatus.BAD_REQUEST, "지금은 참여 신청을 받지 않는 소모임입니다."),
   ALREADY_APPLIED(HttpStatus.CONFLICT, "이미 신청했거나 참여 중인 소모임입니다."),

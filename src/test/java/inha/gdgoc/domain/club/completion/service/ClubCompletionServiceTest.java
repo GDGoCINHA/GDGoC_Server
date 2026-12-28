@@ -85,6 +85,7 @@ class ClubCompletionServiceTest {
     club = BeanUtils.instantiateClass(Club.class);
     ReflectionTestUtils.setField(club, "id", CLUB_ID);
     ReflectionTestUtils.setField(club, "term", term);
+    given(clubAccessService.getEditableClub(CLUB_ID)).willReturn(club);
     given(clubAccessService.getClub(CLUB_ID)).willReturn(club);
     given(clubAccessService.isLeader(CLUB_ID, LEADER_ID)).willReturn(true);
     given(clubAccessService.requireLeader(CLUB_ID, LEADER_ID)).willReturn(club);

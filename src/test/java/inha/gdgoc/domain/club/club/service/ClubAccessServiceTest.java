@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
 import inha.gdgoc.domain.club.club.entity.Club;
+import inha.gdgoc.domain.club.club.entity.ClubTerm;
 import inha.gdgoc.domain.club.club.repository.ClubRepository;
 import inha.gdgoc.domain.club.common.exception.ClubErrorCode;
 import inha.gdgoc.domain.club.member.enums.ClubMemberStatus;
 import inha.gdgoc.domain.club.member.repository.ClubMemberRepository;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.global.exception.BusinessException;
+import inha.gdgoc.global.security.AccessGuard;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +37,7 @@ class ClubAccessServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new ClubAccessService(clubRepository, clubMemberRepository);
+    service = new ClubAccessService(clubRepository, clubMemberRepository, new AccessGuard());
   }
 
   private void givenClub() {
@@ -43,6 +45,7 @@ class ClubAccessServiceTest {
     ReflectionTestUtils.setField(leader, "id", LEADER_ID);
     Club club = BeanUtils.instantiateClass(Club.class);
     ReflectionTestUtils.setField(club, "leader", leader);
+    ReflectionTestUtils.setField(club, "term", BeanUtils.instantiateClass(ClubTerm.class));
     given(clubRepository.findById(CLUB_ID)).willReturn(Optional.of(club));
   }
 

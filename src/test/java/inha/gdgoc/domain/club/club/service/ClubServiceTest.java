@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -69,6 +70,7 @@ class ClubServiceTest {
     ReflectionTestUtils.setField(club, "status", ClubStatus.ACTIVE);
     ReflectionTestUtils.setField(club, "kakaoLink", LINK);
     lenient().when(clubAccessService.getClub(CLUB_ID)).thenReturn(club);
+    lenient().when(clubAccessService.getEditableClub(CLUB_ID)).thenReturn(club);
   }
 
   private void givenMembership(ClubMember m) {
@@ -168,7 +170,7 @@ class ClubServiceTest {
   void createStartsPending() {
     User leader = club.getLeader();
     given(userRepository.findById(LEADER_ID)).willReturn(Optional.of(leader));
-    given(clubTermRepository.findTopByOrderByIdDesc())
+    given(clubTermRepository.findTopByClosedAtIsNullOrderByIdDesc())
         .willReturn(Optional.of(BeanUtils.instantiateClass(ClubTerm.class)));
     given(clubRepository.save(any(Club.class))).willAnswer(inv -> inv.getArgument(0));
     ArgumentCaptor<Club> saved = ArgumentCaptor.forClass(Club.class);
@@ -190,7 +192,7 @@ class ClubServiceTest {
   }
 
   private ArgumentCaptor<ClubMember> givenCreatable() {
-    given(clubTermRepository.findTopByOrderByIdDesc())
+    given(clubTermRepository.findTopByClosedAtIsNullOrderByIdDesc())
         .willReturn(Optional.of(BeanUtils.instantiateClass(ClubTerm.class)));
     given(clubRepository.save(any(Club.class))).willAnswer(inv -> inv.getArgument(0));
     return ArgumentCaptor.forClass(ClubMember.class);
@@ -238,14 +240,14 @@ class ClubServiceTest {
   }
 
   @Test
-  @DisplayName("일반 목록은 공개(ACTIVE·ENDED) 소모임만 찾는다 — 상태 필터를 줘도 무시한다")
+  @DisplayName("일반 목록은 지금 기수의 공개(ACTIVE·ENDED) 소모임만 찾는다 — 상태·기수 필터를 줘도 무시한다")
   void searchShowsOnlyPublicToNonStaff() {
-    given(clubRepository.search(anyCollection(), any(), any(), any(), any()))
+    given(clubRepository.search(anyCollection(), any(), any(), any(), any(), any()))
         .willReturn(Page.empty());
 
-    service.search(null, null, ClubStatus.PENDING, null, false, Pageable.unpaged());
+    service.search(null, null, ClubStatus.PENDING, 3L, null, false, Pageable.unpaged());
 
-    verify(clubRepository).search(eq(ClubStatus.PUBLIC), any(), any(), eq(""), any());
+    verify(clubRepository).search(eq(ClubStatus.PUBLIC), isNull(), any(), any(), eq(""), any());
   }
 
   @Test

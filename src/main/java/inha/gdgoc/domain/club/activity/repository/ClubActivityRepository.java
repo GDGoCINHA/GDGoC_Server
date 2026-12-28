@@ -37,10 +37,12 @@ public interface ClubActivityRepository extends JpaRepository<ClubActivity, Long
       value =
           "select a from ClubActivity a join fetch a.club c join fetch c.term "
               + "where c.status in (inha.gdgoc.domain.club.club.enums.ClubStatus.ACTIVE, inha.gdgoc.domain.club.club.enums.ClubStatus.ENDED) "
+              + "and c.term.closedAt is null "
               + "order by a.createdAt desc, a.id desc",
       countQuery =
           "select count(a) from ClubActivity a "
-              + "where a.club.status in (inha.gdgoc.domain.club.club.enums.ClubStatus.ACTIVE, inha.gdgoc.domain.club.club.enums.ClubStatus.ENDED)")
+              + "where a.club.status in (inha.gdgoc.domain.club.club.enums.ClubStatus.ACTIVE, inha.gdgoc.domain.club.club.enums.ClubStatus.ENDED) "
+              + "and a.club.term.closedAt is null")
   Page<ClubActivity> findGlobalFeed(Pageable pageable);
 
   /** 일정마다 연결된 기록 id. [scheduleId, activityId]. 일정 목록이 「기록 작성」 대신 「기록 보기」 를 띄우는 데 쓴다. */

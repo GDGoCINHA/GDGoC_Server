@@ -169,7 +169,7 @@ public class ClubCompletionService {
     if (status != ClubGoalStatus.ACHIEVED && status != ClubGoalStatus.NOT_ACHIEVED) {
       throw new BusinessException(ClubCompletionErrorCode.GOAL_JUDGEMENT_INVALID);
     }
-    getOrCreate(clubAccessService.getClub(clubId)).judgeGoal(status);
+    getOrCreate(clubAccessService.getEditableClub(clubId)).judgeGoal(status);
   }
 
   @Transactional
@@ -178,7 +178,7 @@ public class ClubCompletionService {
         && req.status() != ClubCompletionStatus.FAILED) {
       throw new BusinessException(ClubCompletionErrorCode.COMPLETION_DECISION_INVALID);
     }
-    getOrCreate(clubAccessService.getClub(clubId))
+    getOrCreate(clubAccessService.getEditableClub(clubId))
         .confirm(req.status(), strip(req.memo()), confirmerId, Instant.now());
   }
 
@@ -186,7 +186,7 @@ public class ClubCompletionService {
 
   /** 리더 또는 운영진(CORE 이상). 소모임이 없으면 404 가 먼저 난다. */
   Club requireLeaderOrStaff(Long clubId, CustomUserDetails me) {
-    Club club = clubAccessService.getClub(clubId);
+    Club club = clubAccessService.getEditableClub(clubId);
     boolean staff = accessGuard.check(me, AccessCondition.atLeast(UserRole.CORE));
     boolean leader = me != null && clubAccessService.isLeader(clubId, me.getUserId());
     if (!staff && !leader) {
