@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import inha.gdgoc.domain.recruit.core.config.RecruitCoreSessionResolver;
+import inha.gdgoc.domain.recruit.core.dto.RecruitCoreRoundInfo;
 import inha.gdgoc.domain.recruit.core.dto.request.RecruitCoreApplicationCreateRequest;
 import inha.gdgoc.domain.recruit.core.dto.request.RecruitCoreApplicationCreateRequest.RecruitCoreApplicationSnapshotRequest;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicantDetailResponse;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,7 +79,7 @@ class RecruitCoreApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(recruitCoreSessionResolver.currentSession()).thenReturn(SESSION);
+        lenient().when(recruitCoreSessionResolver.current()).thenReturn(new RecruitCoreRoundInfo(SESSION, 1));
         service = serviceAt(DURING_OPEN);
     }
 
@@ -95,7 +97,7 @@ class RecruitCoreApplicationServiceTest {
 
     @Test
     void checkEligibility_whenNoApplication_returnsEligible() {
-        when(repository.findByUserIdAndSession(1L, SESSION)).thenReturn(Optional.empty());
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(1L, SESSION)).thenReturn(List.of());
 
         RecruitCoreEligibilityResponse response = service.checkEligibility(1L);
 
@@ -107,7 +109,7 @@ class RecruitCoreApplicationServiceTest {
     @Test
     void checkEligibility_whenApplicationExists_returnsIneligible() {
         RecruitCoreApplication existing = createApplication(10L, createUser(1L), SESSION);
-        when(repository.findByUserIdAndSession(1L, SESSION)).thenReturn(Optional.of(existing));
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(1L, SESSION)).thenReturn(List.of(existing));
 
         RecruitCoreEligibilityResponse response = service.checkEligibility(1L);
 
@@ -121,10 +123,10 @@ class RecruitCoreApplicationServiceTest {
         RecruitCoreApplicationCreateRequest request = sampleRequest();
         User user = createUser(1L);
         RecruitCoreApplication saved = createApplication(55L, user, SESSION);
-        when(repository.findByUserIdAndSession(1L, SESSION)).thenReturn(Optional.empty());
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(1L, SESSION)).thenReturn(List.of());
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(majorNormalizer.normalize("컴퓨터공학과")).thenReturn("컴퓨터공학과");
-        when(repository.save(any())).thenReturn(saved);
+        when(repository.saveAndFlush(any())).thenReturn(saved);
 
         RecruitCoreApplicationCreateResponse response = service.submit(1L, request);
 
@@ -135,7 +137,7 @@ class RecruitCoreApplicationServiceTest {
 
         ArgumentCaptor<RecruitCoreApplication> captor =
             ArgumentCaptor.forClass(RecruitCoreApplication.class);
-        verify(repository).save(captor.capture());
+        verify(repository).saveAndFlush(captor.capture());
         RecruitCoreApplication toSave = captor.getValue();
         assertThat(toSave.getUser()).isEqualTo(user);
         assertThat(toSave.getSession()).isEqualTo(SESSION);
@@ -145,27 +147,48 @@ class RecruitCoreApplicationServiceTest {
 
     @Test
     void submit_rejectsFileKeyOfAnotherUser() {
-        when(repository.findByUserIdAndSession(2L, SESSION)).thenReturn(Optional.empty());
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(2L, SESSION)).thenReturn(List.of());
         when(userRepository.findById(2L)).thenReturn(Optional.of(createUser(2L)));
 
         assertThatThrownBy(() -> service.submit(2L, sampleRequest()))
             .isInstanceOf(ResourceException.class);
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
     void submit_whenAlreadyApplied_throwsException() {
         RecruitCoreApplication existing = createApplication(77L, createUser(1L), SESSION);
-        when(repository.findByUserIdAndSession(1L, SESSION)).thenReturn(Optional.of(existing));
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(1L, SESSION)).thenReturn(List.of(existing));
 
         assertThatThrownBy(() -> service.submit(1L, sampleRequest()))
             .isInstanceOf(RecruitCoreAlreadyAppliedException.class);
     }
 
     @Test
+    void submit_whenUniqueIndexRejects_throwsAlreadyApplied() {
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(1L, SESSION)).thenReturn(List.of());
+        when(userRepository.findById(1L)).thenReturn(Optional.of(createUser(1L)));
+        when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(
+            "duplicate", new RuntimeException("ux_core_recruit_applications_user_session_round")));
+
+        assertThatThrownBy(() -> service.submit(1L, sampleRequest()))
+            .isInstanceOf(RecruitCoreAlreadyAppliedException.class);
+    }
+
+    @Test
+    void submit_whenOtherConstraintFails_keepsOriginalException() {
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(1L, SESSION)).thenReturn(List.of());
+        when(userRepository.findById(1L)).thenReturn(Optional.of(createUser(1L)));
+        when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("other"));
+
+        assertThatThrownBy(() -> service.submit(1L, sampleRequest()))
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
     void getMyApplication_whenExists_returnsResponse() {
         RecruitCoreApplication existing = createApplication(33L, createUser(1L), SESSION);
-        when(repository.findByUserIdAndSession(1L, SESSION)).thenReturn(Optional.of(existing));
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(1L, SESSION)).thenReturn(List.of(existing));
 
         RecruitCoreMyApplicationResponse response = service.getMyApplication(1L);
 
@@ -176,7 +199,7 @@ class RecruitCoreApplicationServiceTest {
 
     @Test
     void getMyApplication_whenMissing_throwsException() {
-        when(repository.findByUserIdAndSession(1L, SESSION)).thenReturn(Optional.empty());
+        when(repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(1L, SESSION)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.getMyApplication(1L))
             .isInstanceOf(RecruitCoreApplicationNotFoundException.class);

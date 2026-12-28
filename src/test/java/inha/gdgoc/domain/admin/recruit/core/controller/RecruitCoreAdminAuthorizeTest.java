@@ -80,7 +80,7 @@ class RecruitCoreAdminAuthorizeTest {
     }
 
     private void list() {
-        controller.list("2026-2", null, null, 0, 20);
+        controller.list("2026-2", null, null, null, 0, 20);
     }
 
     private static void loginAs(UserRole role, TeamType team) {
