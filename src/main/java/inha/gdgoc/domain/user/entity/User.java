@@ -25,6 +25,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Builder.Default;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -35,6 +36,8 @@ import java.util.List;
 @Getter
 @Entity
 @Table(name = "users")
+// 바뀐 컬럼만 저장한다. 전체를 저장하면 프로필 수정이 그 사이 학기 전환으로 바뀐 역할을 되돌린다.
+@DynamicUpdate
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
 public class User extends BaseEntity {
