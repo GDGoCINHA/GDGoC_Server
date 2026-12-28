@@ -31,6 +31,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -52,6 +53,9 @@ public class SemesterTransitionService {
 
     private static final List<RecruitCoreResultStatus> UNDECIDED =
         List.of(RecruitCoreResultStatus.SUBMITTED, RecruitCoreResultStatus.IN_REVIEW);
+
+    /** 전환할 때 지정할 수 있는 역할. ORGANIZER 이상은 유저 관리에서 바꾼다. */
+    private static final Set<UserRole> DESIGNATABLE = Set.of(UserRole.CORE, UserRole.LEAD);
 
     private final SemesterRepository semesterRepository;
     private final SemesterRosterRepository rosterRepository;
@@ -106,8 +110,10 @@ public class SemesterTransitionService {
         }
 
         List<User> users = userRepository.findAllForUpdate();
+        List<RecruitCoreApplication> accepted = findAccepted(to);
+        fillPreviousRoles(request.previousRoles(), accepted);
         SemesterTransitionPlan plan = new SemesterTransitionPlan(
-            from, users, findAccepted(to), leadTeamsOf(request.leads(), users));
+            from, users, accepted, designatedStaff(request.staff(), users));
 
         // 역할을 바꾸기 전에 명단부터 남긴다.
         List<SemesterRoster> roster = rosterRepository.saveAll(findRoster(plan, from));
@@ -149,20 +155,42 @@ public class SemesterTransitionService {
         return plan.roster(recruitMemberRepository.findAllByAdmissionSemesterAndIsPayedTrueOrderById(from));
     }
 
-    /** 없는 사용자, 중복 지정, ORGANIZER·ADMIN 지정은 거절한다. 조용히 빼면 LEAD 없이 전환된다. */
-    private static Map<Long, TeamType> leadTeamsOf(
-        List<SemesterTransitionRequest.Lead> leads, List<User> users) {
+    /**
+     * 없는 사용자, 중복 지정, ORGANIZER·ADMIN 지정, CORE·LEAD 가 아닌 역할은 거절한다. 조용히 빼면 운영진 없이
+     * 전환된다.
+     */
+    private static Map<Long, Assignment> designatedStaff(
+        List<SemesterTransitionRequest.Staff> staff, List<User> users) {
         Map<Long, User> userById = users.stream().collect(Collectors.toMap(User::getId, Function.identity()));
-        Map<Long, TeamType> teams = new HashMap<>();
-        for (SemesterTransitionRequest.Lead lead : leads) {
-            User user = userById.get(lead.userId());
+        Map<Long, Assignment> designated = new HashMap<>();
+        for (SemesterTransitionRequest.Staff entry : staff) {
+            User user = userById.get(entry.userId());
             if (user == null
                 || UserRole.hasAtLeast(user.getUserRole(), UserRole.ORGANIZER)
-                || teams.put(lead.userId(), lead.team()) != null) {
-                throw new BusinessException(SemesterErrorCode.INVALID_LEAD);
+                || !DESIGNATABLE.contains(entry.role())
+                || designated.put(entry.userId(), new Assignment(entry.role(), entry.team())) != null) {
+                throw new BusinessException(SemesterErrorCode.INVALID_STAFF);
             }
         }
-        return teams;
+        return designated;
+    }
+
+    /** 합격 전 역할이 비어 있는 합격자에게만 채운다. 이미 기록된 역할은 덮어쓰지 않는다. */
+    private static void fillPreviousRoles(
+        List<SemesterTransitionRequest.PreviousRole> previousRoles, List<RecruitCoreApplication> accepted) {
+        Map<Long, RecruitCoreApplication> unknown = accepted.stream()
+            .filter(application -> application.getRoleBefore() == null)
+            .collect(Collectors.toMap(a -> a.getUser().getId(), Function.identity(), (first, second) -> second));
+        for (SemesterTransitionRequest.PreviousRole entry : previousRoles) {
+            RecruitCoreApplication application = unknown.remove(entry.userId());
+            if (application == null || UserRole.hasAtLeast(entry.role(), UserRole.ORGANIZER)) {
+                throw new BusinessException(SemesterErrorCode.INVALID_PREVIOUS_ROLE);
+            }
+            TeamType team = UserRole.hasAtLeast(entry.role(), UserRole.CORE)
+                ? application.getUser().getTeam()
+                : null;
+            application.recordApplicantBefore(entry.role(), team);
+        }
     }
 
     private static AcceptedStaff acceptedStaff(

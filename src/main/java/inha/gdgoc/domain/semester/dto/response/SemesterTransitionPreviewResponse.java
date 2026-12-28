@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 전환을 실행하면 일어날 일. LEAD 지정은 반영하지 않은 값이다.
+ * 전환을 실행하면 일어날 일. 직접 지정하는 운영진은 반영하지 않은 값이다.
  *
  * @param rosterCount 지난 학기 명단으로 남길 인원
  * @param paidWithoutAccountCount 그중 회비를 냈지만 가입하지 않은 인원
@@ -33,7 +33,7 @@ public record SemesterTransitionPreviewResponse(
     long pendingClubActivityCount) {
 
     /**
-     * @param roleBefore 합격 전 역할. null 이면 기록이 없는 합격자로, 명단에는 지금 역할이 남는다.
+     * @param roleBefore 합격 전 역할. null 이면 기록이 없는 합격자다. 전환할 때 지정하지 않으면 명단에 지금 역할이 남는다.
      * @param roleAfter 전환 뒤 역할. 합격한 뒤 운영진이 직접 역할을 내린 사람은 GUEST 가 된다.
      */
     public record AcceptedStaff(

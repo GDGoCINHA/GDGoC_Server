@@ -46,7 +46,7 @@ class SemesterAccessTest {
 
     private static final AdmissionSemester OLD = AdmissionSemester.Y26_2;
     private static final AdmissionSemester NEW = AdmissionSemester.Y27_1;
-    private static final SemesterTransitionRequest REQUEST = new SemesterTransitionRequest(OLD, NEW, List.of());
+    private static final SemesterTransitionRequest REQUEST = new SemesterTransitionRequest(OLD, NEW, List.of(), List.of());
 
     @Autowired
     private MockMvc mockMvc;
@@ -96,7 +96,7 @@ class SemesterAccessTest {
     void 비로그인은_전환할_수_없다() throws Exception {
         mockMvc.perform(post("/api/v1/admin/semesters/transition")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"from\":\"Y26_2\",\"to\":\"Y27_1\",\"leads\":[]}"))
+                .content("{\"from\":\"Y26_2\",\"to\":\"Y27_1\",\"staff\":[],\"previousRoles\":[]}"))
             .andExpect(status().isUnauthorized());
     }
 

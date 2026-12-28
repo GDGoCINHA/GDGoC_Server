@@ -21,7 +21,8 @@ import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
 import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest;
-import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest.Lead;
+import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest.PreviousRole;
+import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest.Staff;
 import inha.gdgoc.domain.semester.dto.response.SemesterTransitionPreviewResponse;
 import inha.gdgoc.domain.semester.dto.response.SemesterTransitionPreviewResponse.AcceptedStaff;
 import inha.gdgoc.domain.semester.entity.Semester;
@@ -224,7 +225,7 @@ class SemesterTransitionServiceTest {
     void 지정한_사람은_LEAD_가_된다() {
         User core = save("0001", UserRole.CORE, TeamType.TECH);
 
-        transition(new Lead(core.getId(), TeamType.BD));
+        transition(new Staff(core.getId(), UserRole.LEAD, TeamType.BD));
 
         assertRole(core, UserRole.LEAD, TeamType.BD);
         assertThat(roster()).extracting(SemesterRoster::getRole, SemesterRoster::getRoleAfter)
@@ -232,14 +233,60 @@ class SemesterTransitionServiceTest {
     }
 
     @Test
-    void LEAD_로_지정할_수_없는_사람이_있으면_거절한다() {
+    void 지원하지_않은_사람도_CORE_로_지정할_수_있고_합격자의_팀도_바꿀_수_있다() {
+        User member = save("0001", UserRole.MEMBER, null);
+        User acceptedUser = save("0002", UserRole.GUEST, null);
+        accept(acceptedUser);
+
+        transition(
+            new Staff(member.getId(), UserRole.CORE, TeamType.HR),
+            new Staff(acceptedUser.getId(), UserRole.CORE, TeamType.BD));
+
+        assertRole(member, UserRole.CORE, TeamType.HR);
+        assertRole(acceptedUser, UserRole.CORE, TeamType.BD);
+    }
+
+    @Test
+    void 이전_역할이_없는_합격자는_지정한_역할로_명단에_남는다() {
+        User newcomer = saveAcceptedWithoutHistory("0001");
+        User oldMember = saveAcceptedWithoutHistory("0002");
+
+        transitionService.transition(
+            new SemesterTransitionRequest(OLD, NEW, List.of(), List.of(
+                new PreviousRole(newcomer.getId(), UserRole.GUEST),
+                new PreviousRole(oldMember.getId(), UserRole.MEMBER))),
+            actorId);
+
+        assertRole(newcomer, UserRole.CORE, TeamType.TECH);
+        assertThat(roster())
+            .extracting(SemesterRoster::getStudentId, SemesterRoster::getRole, SemesterRoster::getTeam)
+            .containsExactly(tuple("12200002", UserRole.MEMBER, null));
+    }
+
+    @Test
+    void 이미_기록된_이전_역할은_바꿀_수_없다() {
+        User member = save("0001", UserRole.MEMBER, null);
+        accept(member);
+
+        assertError(
+            () -> transitionService.transition(
+                new SemesterTransitionRequest(
+                    OLD, NEW, List.of(), List.of(new PreviousRole(member.getId(), UserRole.GUEST))),
+                actorId),
+            SemesterErrorCode.INVALID_PREVIOUS_ROLE);
+    }
+
+    @Test
+    void 운영진으로_지정할_수_없는_사람이_있으면_거절한다() {
         User core = save("0001", UserRole.CORE, TeamType.TECH);
         User organizer = save("0002", UserRole.ORGANIZER, null);
-        Lead valid = new Lead(core.getId(), TeamType.TECH);
+        Staff valid = new Staff(core.getId(), UserRole.LEAD, TeamType.TECH);
 
-        assertError(() -> transition(new Lead(-1L, TeamType.TECH)), SemesterErrorCode.INVALID_LEAD);
-        assertError(() -> transition(new Lead(organizer.getId(), TeamType.TECH)), SemesterErrorCode.INVALID_LEAD);
-        assertError(() -> transition(valid, valid), SemesterErrorCode.INVALID_LEAD);
+        assertError(() -> transition(new Staff(-1L, UserRole.LEAD, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
+        assertError(() -> transition(new Staff(organizer.getId(), UserRole.LEAD, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
+        assertError(
+            () -> transition(new Staff(core.getId(), UserRole.ORGANIZER, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
+        assertError(() -> transition(valid, valid), SemesterErrorCode.INVALID_STAFF);
         assertRole(core, UserRole.CORE, TeamType.TECH);
         assertThat(currentSemesterService.current()).isEqualTo(OLD);
     }
@@ -260,7 +307,7 @@ class SemesterTransitionServiceTest {
     void 바로_다음_학기가_아니면_거절한다() {
         assertError(
             () -> transitionService.transition(
-                new SemesterTransitionRequest(OLD, AdmissionSemester.Y27_2, List.of()), actorId),
+                new SemesterTransitionRequest(OLD, AdmissionSemester.Y27_2, List.of(), List.of()), actorId),
             SemesterErrorCode.INVALID_NEXT_SEMESTER);
     }
 
@@ -354,6 +401,12 @@ class SemesterTransitionServiceTest {
         return userRepository.save(user(key, role, team));
     }
 
+    private User saveAcceptedWithoutHistory(String key) {
+        User user = save(key, UserRole.CORE, TeamType.TECH);
+        coreApplicationRepository.save(coreApplication(user, NEW.label(), RecruitCoreResultStatus.ACCEPTED));
+        return user;
+    }
+
     private void accept(User user) {
         acceptApplication(coreApplicationRepository.save(
             coreApplication(user, NEW.label(), RecruitCoreResultStatus.SUBMITTED)).getId());
@@ -364,12 +417,12 @@ class SemesterTransitionServiceTest {
             applicationId, actorId, new RecruitCoreApplicationAcceptRequest("합격", true));
     }
 
-    private void transition(Lead... leads) {
-        transitionService.transition(new SemesterTransitionRequest(OLD, NEW, List.of(leads)), actorId);
+    private void transition(Staff... staff) {
+        transitionService.transition(new SemesterTransitionRequest(OLD, NEW, List.of(staff), List.of()), actorId);
     }
 
     private void transition() {
-        transition(new Lead[0]);
+        transition(new Staff[0]);
     }
 
     private List<SemesterRoster> roster() {

@@ -68,7 +68,7 @@ class SemesterTransitionRollbackTest {
         doThrow(new IllegalStateException("boom")).when(clubTermService).rollOver(anyString(), any());
 
         assertThatThrownBy(() -> transitionService.transition(
-            new SemesterTransitionRequest(OLD, AdmissionSemester.Y27_1, List.of()), userId))
+            new SemesterTransitionRequest(OLD, AdmissionSemester.Y27_1, List.of(), List.of()), userId))
             .hasMessage("boom");
 
         User user = userRepository.findById(userId).orElseThrow();

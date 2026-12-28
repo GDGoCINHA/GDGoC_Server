@@ -295,7 +295,7 @@ class ClosedSemesterAccessTest {
     }
 
     private void transition() {
-        transitionService.transition(new SemesterTransitionRequest(OLD, NEW, List.of()), core.getId());
+        transitionService.transition(new SemesterTransitionRequest(OLD, NEW, List.of(), List.of()), core.getId());
     }
 
     private List<ClubSummaryResponse> search(Long termId, boolean staff) {

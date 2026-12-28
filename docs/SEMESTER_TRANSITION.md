@@ -10,7 +10,7 @@
 |---|---|
 | MEMBER·CORE·LEAD | GUEST, 팀 비움 |
 | 새 학기 운영진 합격자 | CORE |
-| 전환할 때 LEAD로 지정한 사람 | LEAD |
+| 전환할 때 CORE·LEAD로 지정한 사람 | 지정한 역할과 팀 |
 | ORGANIZER·ADMIN | 그대로 |
 | 지난 학기 명단 | `semester_roster`에 값을 복사. 프로필을 고치거나 계정을 지워도 변하지 않음 |
 | 소모임 기수 | 열린 기수를 닫고 `2027-1학기`를 새로 엶 |
@@ -22,22 +22,12 @@
 1. 새 학기 운영진 합격 처리를 마친다.
 2. 지난 학기 소모임 완주를 확정한다. 전환 뒤에는 바꿀 수 없다.
 3. DB를 백업한다.
-4. 전환 화면에서 LEAD를 지정하고 미리보기를 확인한 뒤 실행한다.
+4. 「학기 관리」의 「학기 전환」 탭에서 운영진을 지정하고 미리보기를 확인한 뒤 실행한다.
 5. 부원 모집 기간을 연다. **전환보다 먼저 열면 지원서가 지난 학기로 저장된다.**
 
 ## 이전 역할을 모르는 합격자
 
-합격 전 역할을 기록하기 전에 합격한 사람은 미리보기에서 이전 역할이 비어 있다. 그대로 전환하면 지난 학기 명단에 CORE로 남는다. 지난 학기에 활동하지 않은 사람이라면 전환 전에 채운다.
-
-```sql
--- 확인
-SELECT a.id, a.name, a.team, u.user_role
-FROM core_recruit_applications a JOIN users u ON u.id = a.user_id
-WHERE a.session = '2027-1' AND a.result_status = 'ACCEPTED' AND a.role_before IS NULL;
-
--- 지난 학기에 활동하지 않았으면 GUEST, 부원이었으면 MEMBER
-UPDATE core_recruit_applications SET role_before = 'GUEST', team_before = NULL WHERE id = :id;
-```
+합격 전 역할을 기록하기 전에 합격한 사람은 전환 화면에서 지난 학기 역할을 직접 고른다. 고르지 않으면 지난 학기 명단에 지금 역할(CORE)로 남는다. 활동하지 않은 사람은 GUEST로 고르면 명단에서 빠진다.
 
 ## 되돌리기
 
@@ -58,11 +48,11 @@ CREATE TEMP TABLE accepted ON COMMIT DROP AS
 SELECT DISTINCT user_id FROM core_recruit_applications
 WHERE session = '2027-1' AND result_status = 'ACCEPTED';
 
--- 1. 명단에 없는데 LEAD 로 지정된 사람. 명단이 있어야 가려낼 수 있어 먼저 한다.
+-- 1. 명단에 없는데 운영진으로 지정된 사람. 명단이 있어야 가려낼 수 있어 먼저 한다.
 UPDATE users u
 SET user_role = CASE WHEN u.id IN (SELECT user_id FROM accepted) THEN 'CORE' ELSE 'GUEST' END,
     team = CASE WHEN u.id IN (SELECT user_id FROM accepted) THEN u.team END
-WHERE u.user_role = 'LEAD'
+WHERE u.user_role IN ('CORE', 'LEAD')
   AND NOT EXISTS (SELECT 1 FROM semester_roster r WHERE r.semester_code = 'Y26_2' AND r.user_id = u.id);
 
 -- 2. 명단의 역할과 팀으로 되돌린다. 합격자는 전환 전에도 CORE 이상이었다.

@@ -34,33 +34,33 @@ final class SemesterTransitionPlan {
     private final AdmissionSemester from;
     private final List<User> users;
     private final Map<Long, RecruitCoreApplication> acceptedByUserId;
-    private final Map<Long, TeamType> leadTeams;
+    private final Map<Long, Assignment> designated;
 
     /**
      * @param users 전체 계정
      * @param accepted 새 학기 운영진 합격 지원서
-     * @param leadTeams 새 학기 LEAD 로 지정한 계정과 팀
+     * @param designated 전환할 때 직접 지정한 새 학기 운영진
      */
     SemesterTransitionPlan(
         AdmissionSemester from,
         List<User> users,
         List<RecruitCoreApplication> accepted,
-        Map<Long, TeamType> leadTeams) {
+        Map<Long, Assignment> designated) {
         this.from = from;
         this.users = users;
         this.acceptedByUserId = accepted.stream()
             .collect(Collectors.toMap(a -> a.getUser().getId(), Function.identity(), (first, second) -> second));
-        this.leadTeams = leadTeams;
+        this.designated = designated;
     }
 
-    /** ORGANIZER·ADMIN 은 그대로 둔다. 나머지는 지정한 LEAD 와 합격자를 빼고 모두 GUEST 가 된다. */
+    /** ORGANIZER·ADMIN 은 그대로 둔다. 나머지는 지정한 운영진과 합격자를 빼고 모두 GUEST 가 된다. */
     Assignment after(User user) {
         if (UserRole.hasAtLeast(user.getUserRole(), UserRole.ORGANIZER)) {
             return new Assignment(user.getUserRole(), user.getTeam());
         }
-        TeamType leadTeam = leadTeams.get(user.getId());
-        if (leadTeam != null) {
-            return new Assignment(UserRole.LEAD, leadTeam);
+        Assignment assignment = designated.get(user.getId());
+        if (assignment != null) {
+            return assignment;
         }
         if (isEffectivelyAccepted(user)) {
             TeamType team = user.getTeam() != null
