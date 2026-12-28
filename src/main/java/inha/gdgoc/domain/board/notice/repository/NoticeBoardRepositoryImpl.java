@@ -48,13 +48,13 @@ public class NoticeBoardRepositoryImpl implements NoticeBoardRepository {
 
   @Override
   public Page<NoticeBoard> findVisibleNotices(
-      Long userId, UserRole userRole, SearchType searchType, String keyword, Pageable pageable) {
+      UserRole userRole, SearchType searchType, String keyword, Pageable pageable) {
 
     QNoticeBoard notice = QNoticeBoard.noticeBoard;
 
     BooleanExpression where = notice.deletedAt.isNull();
     if (!UserRole.hasAtLeast(userRole, UserRole.CORE)) {
-      where = where.and(notice.isPublished.isTrue().or(notice.authorId.eq(userId)));
+      where = where.and(notice.isPublished.isTrue());
     }
 
     BooleanExpression search = searchCondition(notice, searchType, keyword);

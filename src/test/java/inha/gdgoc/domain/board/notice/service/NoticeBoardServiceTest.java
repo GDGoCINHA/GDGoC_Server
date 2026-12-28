@@ -66,7 +66,7 @@ class NoticeBoardServiceTest {
     NoticeBoard notice = published();
     when(noticeBoardRepository.findById(1L)).thenReturn(Optional.of(notice));
 
-    noticeBoardService.getNotice(1L, 9L, UserRole.GUEST);
+    noticeBoardService.getNotice(1L, UserRole.GUEST);
 
     verify(noticeBoardRepository).increaseViewCount(1L);
   }
@@ -78,7 +78,7 @@ class NoticeBoardServiceTest {
         NoticeBoard.create("제목", "본문", NoticeCategory.OPERATION, false, 1L, "홍길동");
     when(noticeBoardRepository.findById(1L)).thenReturn(Optional.of(notice));
 
-    assertThatThrownBy(() -> noticeBoardService.getNotice(1L, 9L, UserRole.MEMBER))
+    assertThatThrownBy(() -> noticeBoardService.getNotice(1L, UserRole.MEMBER))
         .isInstanceOf(BusinessException.class)
         .extracting("errorCode")
         .isEqualTo(GlobalErrorCode.RESOURCE_NOT_FOUND);

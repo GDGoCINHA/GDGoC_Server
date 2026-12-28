@@ -9,7 +9,7 @@ import org.springframework.data.domain.Pageable;
 public interface NoticeBoardQueryDslRepository {
 
   Page<NoticeBoard> findVisibleNotices(
-      Long userId, UserRole userRole, SearchType searchType, String keyword, Pageable pageable);
+      UserRole userRole, SearchType searchType, String keyword, Pageable pageable);
 
   Page<NoticeBoard> findDeletedNotices(Long userId, UserRole userRole, Pageable pageable);
 }

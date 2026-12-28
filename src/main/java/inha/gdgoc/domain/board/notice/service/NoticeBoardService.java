@@ -36,10 +36,10 @@ public class NoticeBoardService {
   private final CurrentSemesterService currentSemesterService;
 
   public Page<NoticeSummaryResponse> listNotices(
-      int page, int size, SearchType searchType, String keyword, Long userId, UserRole userRole) {
+      int page, int size, SearchType searchType, String keyword, UserRole userRole) {
     SemesterTimeline timeline = currentSemesterService.timeline();
     return noticeBoardRepository
-        .findVisibleNotices(userId, userRole, searchType, keyword, PageRequest.of(page, size))
+        .findVisibleNotices(userRole, searchType, keyword, PageRequest.of(page, size))
         .map(notice -> toSummaryResponse(notice, timeline));
   }
 
@@ -59,15 +59,13 @@ public class NoticeBoardService {
    * 가정이 깨진다.
    */
   @Transactional
-  public NoticeDetailResponse getNotice(Long id, Long userId, UserRole userRole) {
+  public NoticeDetailResponse getNotice(Long id, UserRole userRole) {
     NoticeBoard notice =
         noticeBoardRepository
             .findById(id)
             .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
 
-    if (!notice.isPublished()
-        && !UserRole.hasAtLeast(userRole, UserRole.CORE)
-        && !notice.getAuthorId().equals(userId)) {
+    if (!notice.isPublished() && !UserRole.hasAtLeast(userRole, UserRole.CORE)) {
       throw new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND);
     }
 
@@ -148,7 +146,6 @@ public class NoticeBoardService {
         .map(this::toDeletedSummaryResponse);
   }
 
-  /** 수정·삭제의 유일한 경계다. 컨트롤러는 역할을 거르지 않는다. */
   private void requireAuthorOrOrganizer(NoticeBoard notice, Long userId, UserRole userRole) {
     if (UserRole.hasAtLeast(userRole, UserRole.ORGANIZER)) return;
     if (!notice.getAuthorId().equals(userId)) {

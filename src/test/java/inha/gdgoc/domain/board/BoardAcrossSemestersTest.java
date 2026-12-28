@@ -34,15 +34,18 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 공지와 자유게시판은 학기가 지나도 남는다. 전환으로 GUEST 가 된 작성자도 자기 글은 고칠 수 있고, 남의 글과 새 글은
- * 여전히 막혀야 한다.
+ * 공지와 자유게시판은 학기가 지나도 남는다. 전환으로 GUEST 가 된 작성자도 자유게시판의 자기 글은 고칠 수 있고, 남의
+ * 글과 새 글, 공지는 막혀야 한다.
  */
 @ActiveProfiles("test")
 @SpringBootTest
@@ -118,17 +121,29 @@ class BoardAcrossSemestersTest {
         assertThat(comments.listComments(postId).getBody().data()).isEmpty();
     }
 
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"GUEST", "MEMBER"})
+    void 운영진이_아니게_된_작성자는_자기_공지를_읽기만_한다(UserRole role) {
+        CustomUserDetails author = as(authorId, role);
+
+        assertThat(notices.getNotice(author, noticeId).getBody().data().title()).isEqualTo("공지");
+        assertError(() -> notices.getNotice(author, draftId), GlobalErrorCode.RESOURCE_NOT_FOUND);
+        assertThat(noticeCount(author)).isEqualTo(1);
+        assertDenied(
+            () -> notices.updateNotice(author, noticeId, new NoticeUpdateRequest("x", null, null, null, null)));
+        assertDenied(() -> notices.deleteNotice(author, noticeId));
+        assertDenied(() -> notices.restoreNotice(author, noticeId));
+    }
+
     @Test
-    void 운영진이_아니게_된_작성자는_자기_공지를_고치고_임시저장_글도_본다() {
-        CustomUserDetails author = as(authorId, UserRole.GUEST);
+    void 새_학기에도_운영진인_작성자는_지난_공지를_고친다() {
+        CustomUserDetails author = as(authorId, UserRole.CORE);
 
         notices.updateNotice(author, noticeId, new NoticeUpdateRequest("고친 공지", null, null, null, null));
         assertThat(notices.getNotice(author, noticeId).getBody().data().title()).isEqualTo("고친 공지");
-        assertThat(notices.getNotice(author, draftId).getBody().data().isPublished()).isFalse();
-        assertThat(noticeCount(author)).isEqualTo(2);
         notices.deleteNotice(author, noticeId);
         em.flush();
-        assertThat(noticeCount(author)).isEqualTo(1);
+        assertError(() -> notices.getNotice(author, noticeId), GlobalErrorCode.RESOURCE_NOT_FOUND);
     }
 
     @Test
@@ -141,11 +156,11 @@ class BoardAcrossSemestersTest {
         assertError(() -> comments.updateComment(other, commentId, new FreeBoardCommentUpdateRequest("x")),
             GlobalErrorCode.FORBIDDEN_USER);
         assertError(() -> comments.deleteComment(other, commentId), GlobalErrorCode.FORBIDDEN_USER);
-        assertError(() -> notices.updateNotice(other, noticeId, new NoticeUpdateRequest("x", null, null, null, null)),
+        CustomUserDetails otherCore = as(otherId, UserRole.CORE);
+        assertError(
+            () -> notices.updateNotice(otherCore, noticeId, new NoticeUpdateRequest("x", null, null, null, null)),
             GlobalErrorCode.FORBIDDEN_USER);
-        assertError(() -> notices.deleteNotice(other, noticeId), GlobalErrorCode.FORBIDDEN_USER);
-        assertError(() -> notices.getNotice(other, draftId), GlobalErrorCode.RESOURCE_NOT_FOUND);
-        assertThat(noticeCount(other)).isEqualTo(1);
+        assertError(() -> notices.deleteNotice(otherCore, noticeId), GlobalErrorCode.FORBIDDEN_USER);
 
         free.deletePost(as(authorId, UserRole.GUEST), postId);
         em.flush();
@@ -216,6 +231,11 @@ class BoardAcrossSemestersTest {
     private static CustomUserDetails as(Long userId, UserRole role) {
         signIn(userId, role, null);
         return (CustomUserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    }
+
+    /** 역할 부족. 서비스까지 가지 않고 막힌다. */
+    private static void assertDenied(ThrowingCallable call) {
+        assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
     }
 
     private static void assertError(ThrowingCallable call, GlobalErrorCode code) {

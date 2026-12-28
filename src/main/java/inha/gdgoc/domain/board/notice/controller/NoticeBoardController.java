@@ -55,9 +55,9 @@ public class NoticeBoardController {
       @RequestParam(defaultValue = "TITLE_AND_CONTENT") SearchType searchType,
       @RequestParam(required = false) String keyword) {
 
+    UserRole role = me != null ? me.getRole() : null;
     Page<NoticeSummaryResponse> posts =
-        noticeBoardService.listNotices(
-            page, size, searchType, keyword, me.getUserId(), me.getRole());
+        noticeBoardService.listNotices(page, size, searchType, keyword, role);
     List<NoticeSummaryResponse> pinned = pinnedNoticeService.getPinned();
 
     return ResponseEntity.ok(
@@ -69,7 +69,7 @@ public class NoticeBoardController {
   public ResponseEntity<ApiResponse<NoticeDetailResponse, Void>> getNotice(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long id) {
     return ResponseEntity.ok(
-        ApiResponse.ok(NOTICE_RETRIEVED, noticeBoardService.getNotice(id, me.getUserId(), me.getRole())));
+        ApiResponse.ok(NOTICE_RETRIEVED, noticeBoardService.getNotice(id, me != null ? me.getRole() : null)));
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
@@ -80,7 +80,8 @@ public class NoticeBoardController {
         ApiResponse.ok(NOTICE_CREATED, noticeBoardService.createNotice(req, me.getUserId())));
   }
 
-  /** 역할로 거르지 않는다. 학기가 바뀌어 운영진이 아니게 된 작성자도 자기 공지는 고칠 수 있다. 판정은 서비스가 한다. */
+  /** 자유게시판과 달리 작성자라도 지금 운영진이 아니면 고치거나 지울 수 없다. 공지는 공식 안내이기 때문이다. */
+  @Authorize(@Condition(atLeast = UserRole.CORE))
   @PatchMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> updateNotice(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -90,6 +91,7 @@ public class NoticeBoardController {
     return ResponseEntity.ok(ApiResponse.ok(NOTICE_UPDATED));
   }
 
+  @Authorize(@Condition(atLeast = UserRole.CORE))
   @DeleteMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> deleteNotice(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long id) {
