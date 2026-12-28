@@ -31,11 +31,11 @@ import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -73,6 +73,10 @@ class RecruitCoreRoundFlowTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    // 상세 조회가 첨부 파일 주소에 서명한다. 실제 빈을 쓰면 AWS 자격 증명이 없는 CI 에서 실패한다.
+    @MockitoBean
+    private S3Service s3Service;
 
     private User applicant;
     private Long reviewerId;
@@ -222,7 +226,7 @@ class RecruitCoreRoundFlowTest {
             userRepository,
             new RecruitCoreSessionResolver(roundRepository, clock),
             majorNormalizer,
-            Mockito.mock(S3Service.class),
+            s3Service,
             Instant.parse("2026-08-01T00:00:00Z"),
             Instant.parse("2027-02-28T00:00:00Z"),
             clock);
