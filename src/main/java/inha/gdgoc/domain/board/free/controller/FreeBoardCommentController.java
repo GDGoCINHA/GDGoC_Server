@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 자유게시판 댓글. 권한은 글과 같다 — 조회는 회원 전용, 작성은 MEMBER 이상, 수정·삭제는 작성자 본인 또는
- * ORGANIZER 이상이다.
+ * ORGANIZER 이상이다. 학기가 바뀌어 GUEST 가 된 작성자도 자기 댓글은 고칠 수 있다.
  *
  * <p>수정·삭제 경로에 글 id 를 두지 않는다. 댓글 id 만으로 대상이 정해지고, 글 id 를 함께 받으면 둘이 어긋났을 때의
  * 처리를 또 정해야 한다. 목록·작성만 글에 매단다.
@@ -59,7 +59,6 @@ public class FreeBoardCommentController {
     return ResponseEntity.ok(ApiResponse.ok(FREE_COMMENT_CREATED, id));
   }
 
-  @Authorize(@Condition(atLeast = UserRole.MEMBER))
   @PatchMapping("/comments/{commentId}")
   public ResponseEntity<ApiResponse<Void, Void>> updateComment(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -70,7 +69,6 @@ public class FreeBoardCommentController {
     return ResponseEntity.ok(ApiResponse.ok(FREE_COMMENT_UPDATED));
   }
 
-  @Authorize(@Condition(atLeast = UserRole.MEMBER))
   @DeleteMapping("/comments/{commentId}")
   public ResponseEntity<ApiResponse<Void, Void>> deleteComment(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long commentId) {

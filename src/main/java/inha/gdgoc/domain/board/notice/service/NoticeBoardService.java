@@ -1,5 +1,6 @@
 package inha.gdgoc.domain.board.notice.service;
 
+import inha.gdgoc.domain.board.common.dto.WrittenSemesterResponse;
 import inha.gdgoc.domain.board.common.enums.SearchType;
 import inha.gdgoc.domain.board.common.service.AttachmentPolicy;
 import inha.gdgoc.domain.board.notice.dto.request.NoticeCreateRequest;
@@ -10,6 +11,8 @@ import inha.gdgoc.domain.board.notice.dto.response.NoticeSummaryResponse;
 import inha.gdgoc.domain.board.notice.entity.NoticeBoard;
 import inha.gdgoc.domain.board.notice.repository.NoticeBoardRepository;
 import inha.gdgoc.domain.board.notice.repository.PinnedNoticeRepository;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
+import inha.gdgoc.domain.semester.service.SemesterTimeline;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
@@ -30,12 +33,14 @@ public class NoticeBoardService {
   private final PinnedNoticeRepository pinnedNoticeRepository;
   private final UserRepository userRepository;
   private final AttachmentPolicy attachmentPolicy;
+  private final CurrentSemesterService currentSemesterService;
 
   public Page<NoticeSummaryResponse> listNotices(
-      int page, int size, SearchType searchType, String keyword, UserRole userRole) {
+      int page, int size, SearchType searchType, String keyword, Long userId, UserRole userRole) {
+    SemesterTimeline timeline = currentSemesterService.timeline();
     return noticeBoardRepository
-        .findVisibleNotices(userRole, searchType, keyword, PageRequest.of(page, size))
-        .map(this::toSummaryResponse);
+        .findVisibleNotices(userId, userRole, searchType, keyword, PageRequest.of(page, size))
+        .map(notice -> toSummaryResponse(notice, timeline));
   }
 
   /**
@@ -54,13 +59,15 @@ public class NoticeBoardService {
    * 가정이 깨진다.
    */
   @Transactional
-  public NoticeDetailResponse getNotice(Long id, UserRole userRole) {
+  public NoticeDetailResponse getNotice(Long id, Long userId, UserRole userRole) {
     NoticeBoard notice =
         noticeBoardRepository
             .findById(id)
             .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
 
-    if (!notice.isPublished() && !UserRole.hasAtLeast(userRole, UserRole.CORE)) {
+    if (!notice.isPublished()
+        && !UserRole.hasAtLeast(userRole, UserRole.CORE)
+        && !notice.getAuthorId().equals(userId)) {
       throw new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND);
     }
 
@@ -141,6 +148,7 @@ public class NoticeBoardService {
         .map(this::toDeletedSummaryResponse);
   }
 
+  /** 수정·삭제의 유일한 경계다. 컨트롤러는 역할을 거르지 않는다. */
   private void requireAuthorOrOrganizer(NoticeBoard notice, Long userId, UserRole userRole) {
     if (UserRole.hasAtLeast(userRole, UserRole.ORGANIZER)) return;
     if (!notice.getAuthorId().equals(userId)) {
@@ -149,7 +157,7 @@ public class NoticeBoardService {
   }
 
   /** 고정 서비스도 같은 모양의 요약을 쓰므로 public 이다. */
-  public NoticeSummaryResponse toSummaryResponse(NoticeBoard notice) {
+  public NoticeSummaryResponse toSummaryResponse(NoticeBoard notice, SemesterTimeline timeline) {
     return new NoticeSummaryResponse(
         notice.getId(),
         notice.getCategory(),
@@ -157,6 +165,7 @@ public class NoticeBoardService {
         notice.getAuthorName(),
         notice.getViewCount(),
         notice.isPublished(),
+        WrittenSemesterResponse.of(timeline, notice.getCreatedAt()),
         notice.getCreatedAt());
   }
 
@@ -183,6 +192,7 @@ public class NoticeBoardService {
         viewCount,
         notice.isPublished(),
         attachmentPolicy.toResponses(notice.getAttachments()),
+        WrittenSemesterResponse.of(currentSemesterService.timeline(), notice.getCreatedAt()),
         notice.getCreatedAt(),
         notice.getUpdatedAt());
   }

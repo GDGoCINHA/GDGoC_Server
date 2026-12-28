@@ -46,6 +46,11 @@ public class CurrentSemesterService {
             .orElseGet(semesterCalculator::currentSemester);
     }
 
+    /** 글처럼 학기를 따로 저장하지 않는 것의 학기를 시각으로 알아낼 때 쓴다. */
+    public SemesterTimeline timeline() {
+        return new SemesterTimeline(semesterRepository.findAllByOrderByCodeDesc(), current(), semesterCalculator);
+    }
+
     public boolean isClosed(AdmissionSemester semester) {
         return semester.isBefore(current());
     }

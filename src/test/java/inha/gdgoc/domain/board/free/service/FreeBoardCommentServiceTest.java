@@ -11,10 +11,14 @@ import inha.gdgoc.domain.board.free.entity.FreeBoard;
 import inha.gdgoc.domain.board.free.entity.FreeBoardComment;
 import inha.gdgoc.domain.board.free.repository.FreeBoardCommentJpaRepository;
 import inha.gdgoc.domain.board.free.repository.FreeBoardRepository;
+import inha.gdgoc.domain.semester.repository.SemesterRepository;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
+import inha.gdgoc.global.util.SemesterCalculator;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,13 +36,19 @@ class FreeBoardCommentServiceTest {
   @Mock private FreeBoardCommentJpaRepository commentRepository;
   @Mock private FreeBoardRepository freeBoardRepository;
   @Mock private UserRepository userRepository;
+  @Mock private SemesterRepository semesterRepository;
 
   private FreeBoardCommentService service;
   private FreeBoard post;
 
   @BeforeEach
   void setUp() {
-    service = new FreeBoardCommentService(commentRepository, freeBoardRepository, userRepository);
+    service =
+        new FreeBoardCommentService(
+            commentRepository,
+            freeBoardRepository,
+            userRepository,
+            new CurrentSemesterService(semesterRepository, new SemesterCalculator()));
     post = FreeBoard.create("제목", "본문", 1L, "글쓴이");
     ReflectionTestUtils.setField(post, "id", 1L);
   }
@@ -140,6 +150,7 @@ class FreeBoardCommentServiceTest {
     FreeBoardComment comment =
         FreeBoardComment.create(post, parent, content, authorId, "작성자" + authorId);
     ReflectionTestUtils.setField(comment, "id", id);
+    ReflectionTestUtils.setField(comment, "createdAt", Instant.parse("2026-12-01T00:00:00Z"));
     return comment;
   }
 }

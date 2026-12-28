@@ -39,8 +39,9 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>조회는 회원 전용이다 — SecurityConfig 의 permitAll 에 이 경로를 넣지 않아 anyRequest().authenticated()
  * 가 받는다. 행사 게시판만 공개다.
  *
- * <p>작성은 MEMBER 이상이다. 공지·행사가 CORE 이상인 것과 다르다. 수정·삭제는 여기서 MEMBER 로 한 번 거르고,
- * '작성자 본인 또는 ORGANIZER 이상'인지는 서비스가 판정한다 — 본인 여부는 어노테이션으로 표현할 수 없다.
+ * <p>작성은 MEMBER 이상이다. 공지·행사가 CORE 이상인 것과 다르다. 수정·삭제·복구는 역할로 거르지 않는다. 학기가
+ * 바뀌면 작성자가 GUEST 가 되는데, 그래도 자기 글은 고칠 수 있어야 한다. '작성자 본인 또는 ORGANIZER 이상'인지는
+ * 서비스가 판정한다.
  */
 @RestController
 @RequestMapping("/api/v1/board/free")
@@ -77,7 +78,6 @@ public class FreeBoardController {
         ApiResponse.ok(FREE_CREATED, freeBoardService.createPost(req, me.getUserId())));
   }
 
-  @Authorize(@Condition(atLeast = UserRole.MEMBER))
   @PatchMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> updatePost(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -87,7 +87,6 @@ public class FreeBoardController {
     return ResponseEntity.ok(ApiResponse.ok(FREE_UPDATED));
   }
 
-  @Authorize(@Condition(atLeast = UserRole.MEMBER))
   @DeleteMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> deletePost(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long id) {
@@ -96,10 +95,9 @@ public class FreeBoardController {
   }
 
   /**
-   * 휴지통. 공지·행사가 CORE 이상인 것과 달리 MEMBER 이상이다 — 자유게시판은 MEMBER 도 글을 쓰므로 실수로 지운
-   * 자기 글을 본인이 되살릴 수 있어야 한다. 남의 글이 섞이지 않도록 ORGANIZER 미만에게는 자기 글만 보인다.
+   * 휴지통. 실수로 지운 자기 글을 본인이 되살릴 수 있게 로그인한 모두에게 연다. 남의 글이 섞이지 않도록
+   * ORGANIZER 미만에게는 자기 글만 보인다.
    */
-  @Authorize(@Condition(atLeast = UserRole.MEMBER))
   @GetMapping("/deleted")
   public ResponseEntity<ApiResponse<Page<FreeBoardDeletedSummaryResponse>, PageMeta>>
       listDeletedPosts(
@@ -114,7 +112,6 @@ public class FreeBoardController {
         ApiResponse.ok(FREE_DELETED_LIST_RETRIEVED, result, PageMeta.of(result)));
   }
 
-  @Authorize(@Condition(atLeast = UserRole.MEMBER))
   @PostMapping("/{id}/restore")
   public ResponseEntity<ApiResponse<Void, Void>> restorePost(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long id) {

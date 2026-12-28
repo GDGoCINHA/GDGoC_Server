@@ -17,11 +17,15 @@ import inha.gdgoc.domain.board.notice.enums.NoticeCategory;
 import inha.gdgoc.domain.board.notice.repository.NoticeBoardRepository;
 import inha.gdgoc.domain.board.notice.repository.PinnedNoticeRepository;
 import inha.gdgoc.domain.resource.service.S3Service;
+import inha.gdgoc.domain.semester.repository.SemesterRepository;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
+import inha.gdgoc.global.util.SemesterCalculator;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** 공지 CRUD 의 권한 경계와 조회수 동작. */
 @ExtendWith(MockitoExtension.class)
@@ -40,6 +45,7 @@ class NoticeBoardServiceTest {
   @Mock private PinnedNoticeRepository pinnedNoticeRepository;
   @Mock private UserRepository userRepository;
   @Mock private S3Service s3Service;
+  @Mock private SemesterRepository semesterRepository;
 
   private NoticeBoardService noticeBoardService;
 
@@ -50,7 +56,8 @@ class NoticeBoardServiceTest {
             noticeBoardRepository,
             pinnedNoticeRepository,
             userRepository,
-            new AttachmentPolicy(s3Service));
+            new AttachmentPolicy(s3Service),
+            new CurrentSemesterService(semesterRepository, new SemesterCalculator()));
   }
 
   @Test
@@ -59,7 +66,7 @@ class NoticeBoardServiceTest {
     NoticeBoard notice = published();
     when(noticeBoardRepository.findById(1L)).thenReturn(Optional.of(notice));
 
-    noticeBoardService.getNotice(1L, UserRole.GUEST);
+    noticeBoardService.getNotice(1L, 9L, UserRole.GUEST);
 
     verify(noticeBoardRepository).increaseViewCount(1L);
   }
@@ -71,7 +78,7 @@ class NoticeBoardServiceTest {
         NoticeBoard.create("제목", "본문", NoticeCategory.OPERATION, false, 1L, "홍길동");
     when(noticeBoardRepository.findById(1L)).thenReturn(Optional.of(notice));
 
-    assertThatThrownBy(() -> noticeBoardService.getNotice(1L, UserRole.MEMBER))
+    assertThatThrownBy(() -> noticeBoardService.getNotice(1L, 9L, UserRole.MEMBER))
         .isInstanceOf(BusinessException.class)
         .extracting("errorCode")
         .isEqualTo(GlobalErrorCode.RESOURCE_NOT_FOUND);
@@ -178,7 +185,10 @@ class NoticeBoardServiceTest {
   }
 
   private NoticeBoard published() {
-    return NoticeBoard.create("제목", "본문", NoticeCategory.OPERATION, true, 1L, "홍길동");
+    NoticeBoard notice =
+        NoticeBoard.create("제목", "본문", NoticeCategory.OPERATION, true, 1L, "홍길동");
+    ReflectionTestUtils.setField(notice, "createdAt", Instant.parse("2026-12-01T00:00:00Z"));
+    return notice;
   }
 
   private NoticeUpdateRequest updateTitleTo(String title) {

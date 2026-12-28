@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import inha.gdgoc.domain.board.common.dto.WrittenSemesterResponse;
 import inha.gdgoc.domain.board.notice.dto.response.NoticeDeletedSummaryResponse;
 import inha.gdgoc.domain.board.notice.dto.response.NoticeListResponse;
 import inha.gdgoc.domain.board.notice.dto.response.NoticeSummaryResponse;
 import inha.gdgoc.domain.board.notice.enums.NoticeCategory;
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -79,7 +81,14 @@ class NoticeListResponseTest {
 
   private NoticeSummaryResponse summary(Long id, String title) {
     return new NoticeSummaryResponse(
-        id, NoticeCategory.OPERATION, title, "홍길동", 0, true, Instant.EPOCH);
+        id,
+        NoticeCategory.OPERATION,
+        title,
+        "홍길동",
+        0,
+        true,
+        new WrittenSemesterResponse(AdmissionSemester.Y26_2, "2026-2", false),
+        Instant.EPOCH);
   }
 
   private NoticeDeletedSummaryResponse deletedSummary(Long id, String title) {

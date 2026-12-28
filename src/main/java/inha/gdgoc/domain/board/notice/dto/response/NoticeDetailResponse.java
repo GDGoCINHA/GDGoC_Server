@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.board.notice.dto.response;
 
 import inha.gdgoc.domain.board.common.dto.AttachmentResponse;
+import inha.gdgoc.domain.board.common.dto.WrittenSemesterResponse;
 import inha.gdgoc.domain.board.notice.enums.NoticeCategory;
 import java.time.Instant;
 import java.util.List;
@@ -25,5 +26,6 @@ public record NoticeDetailResponse(
     int viewCount,
     boolean isPublished,
     List<AttachmentResponse> attachments,
+    WrittenSemesterResponse semester,
     Instant createdAt,
     Instant updatedAt) {}
