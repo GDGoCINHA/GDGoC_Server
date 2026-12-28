@@ -1,0 +1,25 @@
+package inha.gdgoc.domain.semester.exception;
+
+import inha.gdgoc.global.exception.ErrorCode;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+
+@Getter
+@RequiredArgsConstructor
+public enum SemesterErrorCode implements ErrorCode {
+
+    // 400 BAD REQUEST
+    INVALID_NEXT_SEMESTER(HttpStatus.BAD_REQUEST, "바로 다음 학기로만 전환할 수 있습니다."),
+    INVALID_LEAD(HttpStatus.BAD_REQUEST, "LEAD로 지정할 수 없는 사용자가 있습니다. 목록을 다시 확인해 주세요."),
+
+    // 404 NOT FOUND
+    SEMESTER_NOT_FOUND(HttpStatus.NOT_FOUND, "학기를 찾을 수 없습니다."),
+
+    // 409 CONFLICT
+    SEMESTER_CLOSED(HttpStatus.CONFLICT, "지난 학기 정보는 수정할 수 없습니다."),
+    SEMESTER_ALREADY_CHANGED(HttpStatus.CONFLICT, "이미 전환되었거나 현재 학기가 다릅니다. 새로고침한 뒤 다시 확인해 주세요.");
+
+    private final HttpStatus status;
+    private final String message;
+}
