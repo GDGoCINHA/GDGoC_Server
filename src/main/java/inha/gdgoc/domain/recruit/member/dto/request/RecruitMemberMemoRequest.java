@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.recruit.member.dto.request;
 
 import inha.gdgoc.domain.recruit.member.entity.RecruitMemberMemo;
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -30,7 +31,7 @@ public class RecruitMemberMemoRequest {
     @AssertTrue(message = "신입생 지원 알림 신청 동의는 필수입니다.")
     private Boolean freshmanMemoAgreement;
 
-    public RecruitMemberMemo toEntity() {
+    public RecruitMemberMemo toEntity(AdmissionSemester semester) {
         String normalizedPhone = phoneNumber.replaceAll("[^0-9]", "");
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
 
@@ -40,6 +41,7 @@ public class RecruitMemberMemoRequest {
                 .email(normalizedEmail)
                 .privacyAgreement(Boolean.TRUE.equals(privacyAgreement))
                 .freshmanMemoAgreement(Boolean.TRUE.equals(freshmanMemoAgreement))
+                .semester(semester)
                 .build();
     }
 }

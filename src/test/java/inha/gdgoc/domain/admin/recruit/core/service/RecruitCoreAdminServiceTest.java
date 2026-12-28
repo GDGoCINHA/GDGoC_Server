@@ -13,7 +13,9 @@ import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicantDetailRes
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.resource.service.S3Service;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -39,6 +41,9 @@ class RecruitCoreAdminServiceTest {
 
     @Mock
     private S3Service s3Service;
+
+    @Mock
+    private CurrentSemesterService currentSemesterService;
 
     @InjectMocks
     private RecruitCoreAdminService adminService;
@@ -82,6 +87,7 @@ class RecruitCoreAdminServiceTest {
         User user = createUser(5L);
         RecruitCoreApplication application = createApplication(100L, user);
         when(repository.findById(100L)).thenReturn(Optional.of(application));
+        when(currentSemesterService.lockCurrent()).thenReturn(AdmissionSemester.Y26_1);
 
         RecruitCoreApplicationDecisionResponse response = adminService.accept(
             100L,
@@ -102,6 +108,7 @@ class RecruitCoreAdminServiceTest {
         User user = createUser(5L);
         RecruitCoreApplication application = createApplication(200L, user);
         when(repository.findById(200L)).thenReturn(Optional.of(application));
+        when(currentSemesterService.lockCurrent()).thenReturn(AdmissionSemester.Y26_1);
 
         RecruitCoreApplicationDecisionResponse response = adminService.reject(
             200L,
@@ -120,6 +127,7 @@ class RecruitCoreAdminServiceTest {
         RecruitCoreApplication application = createApplication(1L, user);
         application.accept(3L, "이미 처리", Instant.now());
         when(repository.findById(1L)).thenReturn(Optional.of(application));
+        when(currentSemesterService.lockCurrent()).thenReturn(AdmissionSemester.Y26_1);
 
         assertThatThrownBy(() -> adminService.accept(
             1L,

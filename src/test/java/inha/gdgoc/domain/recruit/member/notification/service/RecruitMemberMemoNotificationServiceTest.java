@@ -14,7 +14,7 @@ import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.notification.entity.RecruitMemberMemoNotification;
 import inha.gdgoc.domain.recruit.member.notification.entity.RecruitMemberMemoNotificationStatus;
 import inha.gdgoc.domain.recruit.member.notification.repository.RecruitMemberMemoNotificationRepository;
-import inha.gdgoc.global.util.SemesterCalculator;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +35,7 @@ class RecruitMemberMemoNotificationServiceTest {
     private MailService mailService;
 
     @Mock
-    private SemesterCalculator semesterCalculator;
+    private CurrentSemesterService currentSemesterService;
 
     @Mock
     private JdbcTemplate jdbcTemplate;
@@ -45,7 +45,7 @@ class RecruitMemberMemoNotificationServiceTest {
         RecruitMemberMemoNotificationService service = new RecruitMemberMemoNotificationService(
                 notificationRepository,
                 mailService,
-                semesterCalculator,
+                currentSemesterService,
                 jdbcTemplate,
                 3,
                 100,
@@ -53,9 +53,9 @@ class RecruitMemberMemoNotificationServiceTest {
                 "sender@test.com"
         );
 
-        when(semesterCalculator.currentSemester()).thenReturn(AdmissionSemester.Y26_1);
-        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class))).thenReturn(5);
-        when(jdbcTemplate.update(anyString(), eq("Y26_1"), eq("subject"), eq("body"))).thenReturn(3);
+        when(currentSemesterService.current()).thenReturn(AdmissionSemester.Y26_1);
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), eq("Y26_1"))).thenReturn(5);
+        when(jdbcTemplate.update(anyString(), eq("Y26_1"), eq("subject"), eq("body"), eq("Y26_1"))).thenReturn(3);
 
         RecruitMemberMemoNotificationEnqueueResult result =
                 service.enqueueOpeningNotificationsForCurrentSemester("subject", "body");
@@ -71,7 +71,7 @@ class RecruitMemberMemoNotificationServiceTest {
         RecruitMemberMemoNotificationService service = new RecruitMemberMemoNotificationService(
                 notificationRepository,
                 mailService,
-                semesterCalculator,
+                currentSemesterService,
                 jdbcTemplate,
                 3,
                 100,
@@ -131,7 +131,7 @@ class RecruitMemberMemoNotificationServiceTest {
         RecruitMemberMemoNotificationService service = new RecruitMemberMemoNotificationService(
                 notificationRepository,
                 mailService,
-                semesterCalculator,
+                currentSemesterService,
                 jdbcTemplate,
                 3,
                 100,
@@ -148,7 +148,7 @@ class RecruitMemberMemoNotificationServiceTest {
                 .nextAttemptAt(Instant.now())
                 .build();
 
-        when(semesterCalculator.currentSemester()).thenReturn(AdmissionSemester.Y26_1);
+        when(currentSemesterService.current()).thenReturn(AdmissionSemester.Y26_1);
         when(notificationRepository.findTopBySemesterOrderByCreatedAtDesc("Y26_1"))
                 .thenReturn(Optional.of(latest));
 
@@ -164,14 +164,14 @@ class RecruitMemberMemoNotificationServiceTest {
         RecruitMemberMemoNotificationService service = new RecruitMemberMemoNotificationService(
                 notificationRepository,
                 mailService,
-                semesterCalculator,
+                currentSemesterService,
                 jdbcTemplate,
                 3,
                 100,
                 "recruit@gdgocinha.com",
                 "sender@test.com"
         );
-        when(semesterCalculator.currentSemester()).thenReturn(AdmissionSemester.Y26_1);
+        when(currentSemesterService.current()).thenReturn(AdmissionSemester.Y26_1);
         when(notificationRepository.retryFailedBySemester(eq("Y26_1"), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(4);
 

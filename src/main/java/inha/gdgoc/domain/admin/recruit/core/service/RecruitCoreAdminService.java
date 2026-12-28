@@ -8,7 +8,10 @@ import inha.gdgoc.domain.recruit.core.dto.response.RecruitCorePreviousApplicatio
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.resource.service.S3Service;
+import inha.gdgoc.domain.semester.exception.SemesterErrorCode;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -30,6 +33,7 @@ public class RecruitCoreAdminService {
 
     private final RecruitCoreApplicationRepository repository;
     private final S3Service s3Service;
+    private final CurrentSemesterService currentSemesterService;
 
     @Transactional(readOnly = true)
     public Page<RecruitCoreApplication> searchApplications(
@@ -87,8 +91,9 @@ public class RecruitCoreAdminService {
         Long reviewerId,
         RecruitCoreApplicationAcceptRequest request
     ) {
+        AdmissionSemester current = currentSemesterService.lockCurrent();
         RecruitCoreApplication application = getApplication(applicationId);
-        ensureDecidable(application);
+        ensureDecidable(application, current);
         Instant now = Instant.now();
         application.accept(reviewerId, request.resultNote(), now);
 
@@ -117,8 +122,9 @@ public class RecruitCoreAdminService {
         Long reviewerId,
         RecruitCoreApplicationRejectRequest request
     ) {
+        AdmissionSemester current = currentSemesterService.lockCurrent();
         RecruitCoreApplication application = getApplication(applicationId);
-        ensureDecidable(application);
+        ensureDecidable(application, current);
         Instant now = Instant.now();
         application.reject(reviewerId, request.resultNote(), now);
         return RecruitCoreApplicationDecisionResponse.rejected(application);
@@ -133,7 +139,13 @@ public class RecruitCoreAdminService {
             .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
     }
 
-    private void ensureDecidable(RecruitCoreApplication application) {
+    private void ensureDecidable(RecruitCoreApplication application, AdmissionSemester current) {
+        boolean closed = AdmissionSemester.fromLabel(application.getSession())
+            .filter(semester -> semester.isBefore(current))
+            .isPresent();
+        if (closed) {
+            throw new BusinessException(SemesterErrorCode.SEMESTER_CLOSED);
+        }
         if (application.getResultStatus() == RecruitCoreResultStatus.ACCEPTED
             || application.getResultStatus() == RecruitCoreResultStatus.REJECTED) {
             throw new BusinessException(GlobalErrorCode.BAD_REQUEST, "이미 처리된 지원서입니다.");

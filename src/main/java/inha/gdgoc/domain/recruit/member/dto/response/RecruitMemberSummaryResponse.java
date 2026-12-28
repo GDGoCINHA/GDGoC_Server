@@ -7,6 +7,7 @@ import java.time.Instant;
 public record RecruitMemberSummaryResponse(
         Long id,
         String name,
+        // 지난 학기 지원자는 LEAD 이상과 HR팀에게만 준다. 그 외에는 null.
         String phoneNumber,
         String major,
         String studentId,
@@ -19,11 +20,11 @@ public record RecruitMemberSummaryResponse(
         Instant createdAt
 ) {
 
-    public static RecruitMemberSummaryResponse from(RecruitMember recruitMember) {
+    public static RecruitMemberSummaryResponse from(RecruitMember recruitMember, boolean showPhoneNumber) {
         return new RecruitMemberSummaryResponse(
                 recruitMember.getId(),
                 recruitMember.getName(),
-                recruitMember.getPhoneNumber(),
+                showPhoneNumber ? recruitMember.getPhoneNumber() : null,
                 recruitMember.getMajor(),
                 recruitMember.getStudentId(),
                 recruitMember.getAdmissionSemester(),

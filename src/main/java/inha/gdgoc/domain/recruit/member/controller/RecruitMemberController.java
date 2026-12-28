@@ -23,12 +23,15 @@ import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryRespons
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.resource.dto.response.PresignedUploadResponse;
-import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberPeriodService;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
+import inha.gdgoc.domain.user.enums.TeamType;
+import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.security.AccessGuard;
+import inha.gdgoc.global.security.AccessGuard.AccessCondition;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -81,6 +84,7 @@ public class RecruitMemberController {
 
     private final RecruitMemberService recruitMemberService;
     private final RecruitMemberPeriodService recruitMemberPeriodService;
+    private final AccessGuard accessGuard;
 
     public record ProofFilePresignedUploadRequest(
             @NotBlank String fileName,
@@ -204,9 +208,11 @@ public class RecruitMemberController {
     @PreAuthorize(CORE_OR_HIGHER_RULE)
     @GetMapping("/{memberId}")
     public ResponseEntity<ApiResponse<SpecifiedMemberResponse, Void>> getSpecifiedMember(
+            @AuthenticationPrincipal CustomUserDetails me,
             @PathVariable Long memberId
     ) {
-        SpecifiedMemberResponse response = recruitMemberService.findSpecifiedMember(memberId);
+        SpecifiedMemberResponse response =
+                recruitMemberService.findSpecifiedMember(memberId, canViewArchived(me));
 
         return ResponseEntity.ok(ApiResponse.ok(MEMBER_RETRIEVED_SUCCESS, response));
     }
@@ -241,6 +247,8 @@ public class RecruitMemberController {
     @PreAuthorize(CORE_OR_HIGHER_RULE)
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<RecruitMemberSummaryResponse>, PageMeta>> getMembers(
+            @AuthenticationPrincipal CustomUserDetails me,
+
             @Parameter(description = "검색어(이름 부분 일치). 없으면 전체 조회", example = "소연")
             @RequestParam(required = false) String question,
 
@@ -262,15 +270,19 @@ public class RecruitMemberController {
         Direction direction = "ASC".equalsIgnoreCase(dir) ? Direction.ASC : Direction.DESC;
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sort));
 
-        Page<RecruitMember> memberPage =
-                recruitMemberService.searchMembers(question, admissionSemester, pageable);
+        Page<RecruitMemberSummaryResponse> memberPage = recruitMemberService.searchSummaries(
+                question, admissionSemester, pageable, canViewArchived(me));
 
-        List<RecruitMemberSummaryResponse> list = memberPage
-                .map(RecruitMemberSummaryResponse::from)
-                .getContent();
-        PageMeta meta = PageMeta.of(memberPage);
+        return ResponseEntity.ok(ApiResponse.ok(
+                MEMBER_LIST_RETRIEVED_SUCCESS, memberPage.getContent(), PageMeta.of(memberPage)));
+    }
 
-        return ResponseEntity.ok(ApiResponse.ok(MEMBER_LIST_RETRIEVED_SUCCESS, list, meta));
+    /** 지난 학기 지원자의 연락처와 지원서는 LEAD 이상과 HR팀만 본다. */
+    private boolean canViewArchived(CustomUserDetails me) {
+        return accessGuard.check(
+                me,
+                AccessCondition.atLeast(UserRole.LEAD),
+                AccessCondition.of(UserRole.CORE, TeamType.HR));
     }
 
 }
