@@ -7,6 +7,7 @@ import java.time.Instant;
 public record RecruitCoreApplicationCreateResponse(
     Long applicationId,
     String session,
+    int round,
     RecruitCoreResultStatus resultStatus,
     Instant submittedAt
 ) {
@@ -15,6 +16,7 @@ public record RecruitCoreApplicationCreateResponse(
         return new RecruitCoreApplicationCreateResponse(
             application.getId(),
             application.getSession(),
+            application.getRound(),
             application.getResultStatus(),
             application.getCreatedAt()
         );

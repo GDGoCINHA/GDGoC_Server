@@ -44,13 +44,14 @@ public class RecruitCoreAdminController {
     @GetMapping
     public RecruitCoreApplicationPageResponse list(
         @RequestParam String session,
+        @RequestParam(required = false) Integer round,
         @RequestParam(required = false) RecruitCoreResultStatus status,
         @RequestParam(required = false) TeamType team,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
         Pageable pageable = PageRequest.of(page, size);
-        Page<RecruitCoreApplication> result = adminService.searchApplications(session, status, team, pageable);
+        Page<RecruitCoreApplication> result = adminService.searchApplications(session, round, status, team, pageable);
         java.util.List<RecruitCoreApplicantSummaryResponse> content = result
             .map(RecruitCoreApplicantSummaryResponse::from)
             .getContent();

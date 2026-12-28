@@ -10,7 +10,7 @@ public interface RecruitMemberRepository
         extends JpaRepository<RecruitMember, Long>, JpaSpecificationExecutor<RecruitMember> {
 
     /**
-     * 중복 판정은 전부 <b>학기 단위</b>다. 코어의 {@code findByUserIdAndSession} 과 같은 역할이다.
+     * 중복 판정은 전부 <b>학기 단위</b>다. 코어의 {@code findAllByUserIdAndSessionOrderByRoundDescIdDesc} 과 같은 역할이다.
      *
      * <p>전에는 세 검사 모두 전역이라 지난 학기 지원자가 이번 학기에 다시 낼 수 없었다.
      * 화면은 「중복된 학번입니다」로 막았고, 그걸 넘겨도 DB 의 전역 UNIQUE 가 500 을 냈다.

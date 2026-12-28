@@ -67,6 +67,7 @@ class RecruitCoreAdminServiceTest {
 
         Page<RecruitCoreApplication> result = adminService.searchApplications(
             "2026-1",
+            1,
             RecruitCoreResultStatus.SUBMITTED,
             TeamType.TECH,
             PageRequest.of(0, 20)

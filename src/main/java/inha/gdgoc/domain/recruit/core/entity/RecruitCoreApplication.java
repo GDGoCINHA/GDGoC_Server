@@ -3,6 +3,8 @@ package inha.gdgoc.domain.recruit.core.entity;
 import com.vladmihalcea.hibernate.type.json.JsonType;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.TeamType;
+import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -43,6 +45,11 @@ public class RecruitCoreApplication extends BaseEntity {
 
     @Column(name = "session", nullable = false, length = 32)
     private String session;
+
+    /** 같은 회차 안의 차수. 1차 모집이면 1. */
+    @Builder.Default
+    @Column(name = "round", nullable = false)
+    private int round = 1;
 
     @Column(name = "name", nullable = false)
     private String name;
@@ -92,6 +99,15 @@ public class RecruitCoreApplication extends BaseEntity {
     @Column(name = "result_note", columnDefinition = "text")
     private String resultNote;
 
+    /** 합격 처리 직전의 역할과 팀. 합격하면 바로 CORE 가 되어 원래 값을 알 수 없으므로 남겨 둔다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role_before", length = 32)
+    private UserRole roleBefore;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "team_before", length = 32)
+    private TeamType teamBefore;
+
     public Long getId() {
         return id;
     }
@@ -100,11 +116,26 @@ public class RecruitCoreApplication extends BaseEntity {
         return userId != null && user != null && userId.equals(user.getId());
     }
 
+    /**
+     * 이 지원서 때문에 {@code currentRound} 차에 지원할 수 없는가.
+     *
+     * <p>앞 차수에서 불합격한 사람만 다음 차수에 다시 지원할 수 있다.
+     */
+    public boolean blocksApplyingTo(int currentRound) {
+        return resultStatus != RecruitCoreResultStatus.REJECTED || round >= currentRound;
+    }
+
     public void accept(Long reviewerId, String note, Instant reviewedAt) {
         this.resultStatus = RecruitCoreResultStatus.ACCEPTED;
         this.reviewedAt = reviewedAt;
         this.reviewedBy = reviewerId;
         this.resultNote = note;
+    }
+
+    /** 합격으로 바뀌기 전의 역할과 팀을 남긴다. 사용자 정보를 바꾸기 전에 불러야 한다. */
+    public void recordApplicantBefore(UserRole role, TeamType team) {
+        this.roleBefore = role;
+        this.teamBefore = team;
     }
 
     public void reject(Long reviewerId, String note, Instant reviewedAt) {
