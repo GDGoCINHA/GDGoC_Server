@@ -32,19 +32,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class RecruitCoreAdminController {
 
+    // 지원자의 연락처와 심사 메모가 실리므로 열람도 처리와 같은 권한으로 막는다. HR 팀 예외도 두지 않는다.
     private static final String LEAD_OR_HIGHER_RULE =
             "@accessGuard.check(authentication,"
                     + " T(inha.gdgoc.global.security.AccessGuard$AccessCondition).atLeast("
                     + "T(inha.gdgoc.domain.user.enums.UserRole).LEAD))";
 
-    private static final String CORE_OR_HIGHER_RULE =
-            "@accessGuard.check(authentication,"
-                    + " T(inha.gdgoc.global.security.AccessGuard$AccessCondition).atLeast("
-                    + "T(inha.gdgoc.domain.user.enums.UserRole).CORE))";
-
     private final RecruitCoreAdminService adminService;
 
-    @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @PreAuthorize(LEAD_OR_HIGHER_RULE)
     @GetMapping
     public RecruitCoreApplicationPageResponse list(
         @RequestParam String session,
@@ -68,7 +64,7 @@ public class RecruitCoreAdminController {
         );
     }
 
-    @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @PreAuthorize(LEAD_OR_HIGHER_RULE)
     @GetMapping("/{applicationId}")
     public ResponseEntity<RecruitCoreApplicantDetailResponse> detail(@PathVariable Long applicationId) {
         return ResponseEntity.ok(adminService.getApplicationDetail(applicationId));
