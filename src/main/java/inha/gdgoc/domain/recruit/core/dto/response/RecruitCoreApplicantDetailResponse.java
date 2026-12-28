@@ -8,6 +8,7 @@ import java.util.List;
 public record RecruitCoreApplicantDetailResponse(
     Long applicationId,
     String session,
+    int round,
     RecruitCoreApplicationSnapshotResponse snapshot,
     String team,
     String motivation,
@@ -17,6 +18,7 @@ public record RecruitCoreApplicantDetailResponse(
     List<String> fileUrls,
     RecruitCoreResultStatus resultStatus,
     RecruitCoreApplicationReviewResponse review,
+    List<RecruitCorePreviousApplicationResponse> previousApplications,
     Instant createdAt,
     Instant updatedAt
 ) {
@@ -25,6 +27,15 @@ public record RecruitCoreApplicantDetailResponse(
     // 엔티티에 저장된 값은 S3 키이므로, 그대로 내려주면 클라이언트에서 링크가 열리지 않는다.
     public static RecruitCoreApplicantDetailResponse from(RecruitCoreApplication entity, List<String> fileUrls) {
         return from(entity, fileUrls, true);
+    }
+
+    /** 심사하는 사람이 보는 상세. 같은 회차의 앞 차수 지원서를 함께 알려 준다. */
+    public static RecruitCoreApplicantDetailResponse forReviewer(
+        RecruitCoreApplication entity,
+        List<String> fileUrls,
+        List<RecruitCorePreviousApplicationResponse> previousApplications
+    ) {
+        return build(entity, fileUrls, true, previousApplications);
     }
 
     /**
@@ -39,9 +50,19 @@ public record RecruitCoreApplicantDetailResponse(
         List<String> fileUrls,
         boolean includeReview
     ) {
+        return build(entity, fileUrls, includeReview, List.of());
+    }
+
+    private static RecruitCoreApplicantDetailResponse build(
+        RecruitCoreApplication entity,
+        List<String> fileUrls,
+        boolean includeReview,
+        List<RecruitCorePreviousApplicationResponse> previousApplications
+    ) {
         return new RecruitCoreApplicantDetailResponse(
             entity.getId(),
             entity.getSession(),
+            entity.getRound(),
             RecruitCoreApplicationSnapshotResponse.from(entity),
             entity.getTeam(),
             entity.getMotivation(),
@@ -51,6 +72,7 @@ public record RecruitCoreApplicantDetailResponse(
             fileUrls,
             entity.getResultStatus(),
             includeReview ? RecruitCoreApplicationReviewResponse.from(entity) : null,
+            previousApplications,
             entity.getCreatedAt(),
             entity.getUpdatedAt()
         );

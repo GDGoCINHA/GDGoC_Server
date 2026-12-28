@@ -4,6 +4,7 @@ import inha.gdgoc.domain.admin.recruit.core.dto.request.RecruitCoreApplicationAc
 import inha.gdgoc.domain.admin.recruit.core.dto.request.RecruitCoreApplicationRejectRequest;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicantDetailResponse;
 import inha.gdgoc.domain.admin.recruit.core.dto.response.RecruitCoreApplicationDecisionResponse;
+import inha.gdgoc.domain.recruit.core.dto.response.RecruitCorePreviousApplicationResponse;
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
@@ -33,11 +34,15 @@ public class RecruitCoreAdminService {
     @Transactional(readOnly = true)
     public Page<RecruitCoreApplication> searchApplications(
         String session,
+        Integer round,
         RecruitCoreResultStatus status,
         TeamType team,
         Pageable pageable
     ) {
         Specification<RecruitCoreApplication> spec = Specification.where(bySession(session));
+        if (round != null) {
+            spec = spec.and((root, query, builder) -> builder.equal(root.get("round"), round));
+        }
         if (status != null) {
             spec = spec.and((root, query, builder) -> builder.equal(root.get("resultStatus"), status));
         }
@@ -52,7 +57,19 @@ public class RecruitCoreAdminService {
     @Transactional(readOnly = true)
     public RecruitCoreApplicantDetailResponse getApplicationDetail(Long applicationId) {
         RecruitCoreApplication application = getApplication(applicationId);
-        return RecruitCoreApplicantDetailResponse.from(application, toPrivateFileUrls(application.getFileUrls()));
+        return RecruitCoreApplicantDetailResponse.forReviewer(
+            application,
+            toPrivateFileUrls(application.getFileUrls()),
+            findPreviousApplications(application));
+    }
+
+    private List<RecruitCorePreviousApplicationResponse> findPreviousApplications(RecruitCoreApplication application) {
+        return repository
+            .findAllByUserIdAndSessionOrderByRoundDescIdDesc(application.getUser().getId(), application.getSession())
+            .stream()
+            .filter(other -> other.getRound() < application.getRound())
+            .map(RecruitCorePreviousApplicationResponse::from)
+            .toList();
     }
 
     private List<String> toPrivateFileUrls(List<String> fileKeys) {
@@ -76,6 +93,7 @@ public class RecruitCoreAdminService {
         application.accept(reviewerId, request.resultNote(), now);
 
         User applicant = application.getUser();
+        application.recordApplicantBefore(applicant.getUserRole(), applicant.getTeam());
         if (!UserRole.hasAtLeast(applicant.getUserRole(), UserRole.CORE)) {
             applicant.changeRole(UserRole.CORE);
         }

@@ -12,6 +12,7 @@ public record RecruitCoreApplicantSummaryResponse(
     String team,
     RecruitCoreResultStatus resultStatus,
     String session,
+    int round,
     Instant createdAt
 ) {
 
@@ -24,6 +25,7 @@ public record RecruitCoreApplicantSummaryResponse(
             entity.getTeam(),
             entity.getResultStatus(),
             entity.getSession(),
+            entity.getRound(),
             entity.getCreatedAt()
         );
     }

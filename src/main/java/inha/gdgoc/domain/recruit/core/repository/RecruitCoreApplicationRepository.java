@@ -11,7 +11,8 @@ public interface RecruitCoreApplicationRepository extends JpaRepository<RecruitC
     JpaSpecificationExecutor<RecruitCoreApplication> {
     Page<RecruitCoreApplication> findByNameContainingIgnoreCase(String name, Pageable pageable);
 
-    java.util.Optional<RecruitCoreApplication> findByUserIdAndSession(Long userId, String session);
+    /** 한 회차에 낸 모든 차수의 지원서. 최신 차수가 먼저 온다. */
+    java.util.List<RecruitCoreApplication> findAllByUserIdAndSessionOrderByRoundDescIdDesc(Long userId, String session);
 
     java.util.Optional<RecruitCoreApplication> findByIdAndUserId(Long id, Long userId);
 }

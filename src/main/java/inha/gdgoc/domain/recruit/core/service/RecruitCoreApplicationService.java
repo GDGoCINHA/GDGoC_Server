@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.recruit.core.service;
 
 import inha.gdgoc.domain.recruit.core.config.RecruitCoreSessionResolver;
+import inha.gdgoc.domain.recruit.core.dto.RecruitCoreRoundInfo;
 import inha.gdgoc.domain.recruit.core.dto.request.RecruitCoreApplicationCreateRequest;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicantDetailResponse;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicationCreateResponse;
@@ -35,14 +36,18 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
 public class RecruitCoreApplicationService {
+
+    private static final String UNIQUE_ROUND_INDEX = "ux_core_recruit_applications_user_session_round";
 
     private final RecruitCoreApplicationRepository repository;
     private final UserRepository userRepository;
@@ -140,8 +145,9 @@ public class RecruitCoreApplicationService {
     @Transactional(readOnly = true)
     public RecruitCoreEligibilityResponse checkEligibility(Long userId) {
         validateRecruitmentOpen();
-        String session = recruitCoreSessionResolver.currentSession();
-        return repository.findByUserIdAndSession(userId, session)
+        RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
+        String session = current.session();
+        return findBlockingApplication(userId, current)
             .map(app -> RecruitCoreEligibilityResponse.ineligible(session, "ALREADY_APPLIED", app.getId()))
             .orElseGet(() -> RecruitCoreEligibilityResponse.eligible(session));
     }
@@ -149,10 +155,10 @@ public class RecruitCoreApplicationService {
     @Transactional(readOnly = true)
     public RecruitCorePrefillResponse prefill(Long userId) {
         validateRecruitmentOpen();
-        String session = recruitCoreSessionResolver.currentSession();
-        repository.findByUserIdAndSession(userId, session)
+        RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
+        findBlockingApplication(userId, current)
             .ifPresent(existing -> {
-                throw new RecruitCoreAlreadyAppliedException(session, existing.getId());
+                throw new RecruitCoreAlreadyAppliedException(current.session(), existing.getId());
             });
 
         User user = getUser(userId);
@@ -165,11 +171,12 @@ public class RecruitCoreApplicationService {
             userId, request.snapshot().studentId(), request.snapshot().name(), request.team());
 
         validateRecruitmentOpen();
-        String session = recruitCoreSessionResolver.currentSession();
-        repository.findByUserIdAndSession(userId, session)
+        RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
+        String session = current.session();
+        findBlockingApplication(userId, current)
             .ifPresent(existing -> {
-                log.warn("[recruit-core] 지원 거절(중복) - userId={}, session={}, existingApplicationId={}",
-                    userId, session, existing.getId());
+                log.warn("[recruit-core] 지원 거절(중복) - userId={}, session={}, round={}, existingApplicationId={}",
+                    userId, session, current.round(), existing.getId());
                 throw new RecruitCoreAlreadyAppliedException(session, existing.getId());
             });
 
@@ -186,6 +193,7 @@ public class RecruitCoreApplicationService {
         RecruitCoreApplication application = RecruitCoreApplication.builder()
             .user(user)
             .session(session)
+            .round(current.round())
             .name(request.snapshot().name())
             .studentId(request.snapshot().studentId())
             .phone(cleanPhone)
@@ -200,18 +208,26 @@ public class RecruitCoreApplicationService {
             .resultStatus(RecruitCoreResultStatus.SUBMITTED)
             .build();
 
-        RecruitCoreApplication saved = repository.save(application);
-        log.info("[recruit-core] 지원 완료 - applicationId={}, userId={}, session={}, studentId={}, name={}, team={}",
-            saved.getId(), userId, session, saved.getStudentId(), saved.getName(), saved.getTeam());
+        RecruitCoreApplication saved = saveNew(application);
+        log.info("[recruit-core] 지원 완료 - applicationId={}, userId={}, session={}, round={}, studentId={}, name={}, team={}",
+            saved.getId(), userId, session, saved.getRound(), saved.getStudentId(), saved.getName(), saved.getTeam());
         return RecruitCoreApplicationCreateResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
     public RecruitCoreMyApplicationResponse getMyApplication(Long userId) {
-        String session = recruitCoreSessionResolver.currentSession();
-        RecruitCoreApplication application = repository.findByUserIdAndSession(userId, session)
+        return getMyApplications(userId).stream()
+            .findFirst()
             .orElseThrow(RecruitCoreApplicationNotFoundException::new);
-        return RecruitCoreMyApplicationResponse.from(application);
+    }
+
+    /** 이번 회차에 낸 모든 차수의 지원서. 최신 차수가 먼저 오고, 없으면 빈 목록이다. */
+    @Transactional(readOnly = true)
+    public List<RecruitCoreMyApplicationResponse> getMyApplications(Long userId) {
+        String session = recruitCoreSessionResolver.current().session();
+        return repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(userId, session).stream()
+            .map(RecruitCoreMyApplicationResponse::from)
+            .toList();
     }
 
     @Transactional(readOnly = true)
@@ -244,6 +260,26 @@ public class RecruitCoreApplicationService {
             .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
     }
 
+    /** 지금 차수의 지원을 막는 지원서. 앞 차수 불합격 지원서는 막지 않으며, 보존을 위해 수정하지도 않는다. */
+    private Optional<RecruitCoreApplication> findBlockingApplication(Long userId, RecruitCoreRoundInfo current) {
+        return repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(userId, current.session()).stream()
+            .filter(application -> application.blocksApplyingTo(current.round()))
+            .findFirst();
+    }
+
+    /** 거의 동시에 두 번 제출하면 앞의 중복 검사를 둘 다 지난다. 그때는 유니크 인덱스가 막는다. */
+    private RecruitCoreApplication saveNew(RecruitCoreApplication application) {
+        try {
+            return repository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException ex) {
+            String cause = ex.getMostSpecificCause().getMessage();
+            if (cause != null && cause.contains(UNIQUE_ROUND_INDEX)) {
+                throw new RecruitCoreAlreadyAppliedException(application.getSession(), null);
+            }
+            throw ex;
+        }
+    }
+
     private User getUser(Long userId) {
         return userRepository.findById(userId)
             .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
@@ -269,8 +305,10 @@ public class RecruitCoreApplicationService {
     @Transactional(readOnly = true)
     public RecruitCorePeriodResponse getPeriod() {
         RecruitWindow window = window();
+        RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
         return new RecruitCorePeriodResponse(
-            recruitCoreSessionResolver.currentSession(),
+            current.session(),
+            current.round(),
             window.openAt(),
             window.closeAt(),
             getPeriodStatus(),
