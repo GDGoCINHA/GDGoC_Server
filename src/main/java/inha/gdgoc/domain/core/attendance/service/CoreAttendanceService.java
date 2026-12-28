@@ -1,5 +1,6 @@
 package inha.gdgoc.domain.core.attendance.service;
 
+import inha.gdgoc.domain.core.attendance.dto.response.DateListResponse;
 import inha.gdgoc.domain.core.attendance.dto.response.DaySummaryResponse;
 import inha.gdgoc.domain.core.attendance.dto.response.MemberResponse;
 import inha.gdgoc.domain.core.attendance.dto.response.TeamResponse;
@@ -7,12 +8,14 @@ import inha.gdgoc.domain.core.attendance.entity.Meeting;
 import inha.gdgoc.domain.core.attendance.enums.AttendanceStatus;
 import inha.gdgoc.domain.core.attendance.repository.AttendanceRecordRepository;
 import inha.gdgoc.domain.core.attendance.repository.MeetingRepository;
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
+import inha.gdgoc.domain.semester.repository.SemesterRosterRepository;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,9 +28,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CoreAttendanceService {
 
+    private static final List<UserRole> STAFF_ROLES = List.of(UserRole.CORE, UserRole.LEAD, UserRole.ORGANIZER);
+
     private final MeetingRepository meetingRepository;
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final UserRepository userRepository;
+    private final SemesterRosterRepository semesterRosterRepository;
+    private final CurrentSemesterService currentSemesterService;
 
     /* ===================== Meetings (dates) ===================== */
 
@@ -40,18 +47,20 @@ public class CoreAttendanceService {
     }
 
     @Transactional(readOnly = true)
-    public List<String> getDates() {
-        return meetingRepository.findAll(Sort.by(Sort.Direction.DESC, "meetingDate"))
+    public DateListResponse getDates(AdmissionSemester semesterOrNull) {
+        AdmissionSemester semester = semesterOrCurrent(semesterOrNull);
+        List<String> dates = meetingRepository.findAllBySemesterOrderByMeetingDateAsc(semester)
                 .stream()
+                .sorted(Comparator.comparing(Meeting::getMeetingDate).reversed())
                 .map(m -> m.getMeetingDate().toString())
                 .toList();
+        return new DateListResponse(dates, semester, !currentSemesterService.isClosed(semester));
     }
 
     @Transactional
     public void addDate(String date) {
         LocalDate d = LocalDate.parse(date);
-        meetingRepository.findByMeetingDate(d)
-                .orElseGet(() -> meetingRepository.save(Meeting.builder().meetingDate(d).build()));
+        ensureEditableMeetingAndGetId(d);
     }
 
     /* ===================== Teams ===================== */
@@ -60,6 +69,7 @@ public class CoreAttendanceService {
     public void deleteDate(String date) {
         LocalDate d = LocalDate.parse(date);
         meetingRepository.findByMeetingDate(d).ifPresent(m -> {
+            currentSemesterService.requireOpen(m.getSemester());
             // FK ON DELETE CASCADE라면 meeting만 지우면 attendance도 함께 삭제됨
             meetingRepository.deleteById(m.getId());
         });
@@ -134,7 +144,7 @@ public class CoreAttendanceService {
         if (userIds == null || userIds.isEmpty()) return 0L;
 
         LocalDate d = LocalDate.parse(date);
-        Long meetingId = ensureMeetingAndGetId(d);
+        Long meetingId = ensureEditableMeetingAndGetId(d);
 
         Long[] arr = userIds.toArray(Long[]::new); // ✅ List -> Array
         int affected = attendanceRecordRepository.upsertBatchByMeetingId(meetingId, arr, status.name());
@@ -171,15 +181,12 @@ public class CoreAttendanceService {
         LocalDate d = LocalDate.parse(date);
         Map<Long, AttendanceStatus> day = getStatusMap(d);
 
-        var roles = List.of(UserRole.CORE, UserRole.LEAD, UserRole.ORGANIZER);
-        List<User> users = (teamOrNull == null) ? userRepository.findByUserRoleIn(roles) : userRepository.findByTeamAndUserRoleIn(teamOrNull, roles);
-
-        return users.stream().filter(u -> u.getTeam() != null).sorted(Comparator.comparing(User::getName)).map(u -> {
-            AttendanceStatus status = day.getOrDefault(u.getId(), AttendanceStatus.ABSENT);
+        return staffOf(semesterOf(d), teamOrNull).stream().map(u -> {
+            AttendanceStatus status = day.getOrDefault(u.userId(), AttendanceStatus.ABSENT);
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("userId", String.valueOf(u.getId()));
-            row.put("name", u.getName());
-            row.put("team", u.getTeam().getLabel());
+            row.put("userId", String.valueOf(u.userId()));
+            row.put("name", u.name());
+            row.put("team", u.team().getLabel());
             row.put("status", status.name());
             row.put("statusLabel", status.getLabel());
             row.put("lastModifiedAt", null); // 추후 updatedAt/updatedBy 확장 시 채우기
@@ -208,16 +215,12 @@ public class CoreAttendanceService {
         LocalDate d = LocalDate.parse(date);
         Map<Long, AttendanceStatus> day = getStatusMap(d);
 
-        var roles = List.of(UserRole.CORE, UserRole.LEAD, UserRole.ORGANIZER);
-        List<User> baseUsers = (teamForLeadOrNull == null) ? userRepository.findByUserRoleIn(roles) : userRepository.findByTeamAndUserRoleIn(teamForLeadOrNull, roles);
-
-        Map<TeamType, List<User>> byTeam = baseUsers.stream()
-                .filter(u -> u.getTeam() != null)
-                .collect(Collectors.groupingBy(User::getTeam, LinkedHashMap::new, Collectors.toList()));
+        Map<TeamType, List<Staff>> byTeam = staffOf(semesterOf(d), teamForLeadOrNull).stream()
+                .collect(Collectors.groupingBy(Staff::team, LinkedHashMap::new, Collectors.toList()));
 
         var perTeam = byTeam.entrySet().stream().map(e -> {
             TeamType team = e.getKey();
-            List<User> us = e.getValue();
+            List<Staff> us = e.getValue();
             long present = countStatus(us, day, AttendanceStatus.PRESENT);
             long late = countStatus(us, day, AttendanceStatus.LATE);
             long preArranged = countStatus(us, day, AttendanceStatus.PRE_ARRANGED);
@@ -281,9 +284,10 @@ public class CoreAttendanceService {
     }
 
     @Transactional(readOnly = true)
-    public String buildFullMatrixCsv(TeamType teamOrNull) {
-        // 1) 날짜 목록(오름차순)
-        List<LocalDate> dates = meetingRepository.findAll(Sort.by(Sort.Direction.ASC, "meetingDate"))
+    public String buildFullMatrixCsv(TeamType teamOrNull, AdmissionSemester semesterOrNull) {
+        AdmissionSemester semester = semesterOrCurrent(semesterOrNull);
+        // 1) 그 학기의 날짜 목록(오름차순)
+        List<LocalDate> dates = meetingRepository.findAllBySemesterOrderByMeetingDateAsc(semester)
                 .stream()
                 .map(Meeting::getMeetingDate)
                 .toList();
@@ -293,12 +297,8 @@ public class CoreAttendanceService {
             return "이름,출석,지각,사전 승인,결석\n";
         }
 
-        // 2) 대상 사용자: 기존 정책과 동일 (CORE/LEAD/ORGANIZER), 팀 필터 적용
-        var roles = List.of(UserRole.CORE, UserRole.LEAD, UserRole.ORGANIZER);
-        List<User> users = (teamOrNull == null) ? userRepository.findByUserRoleIn(roles) : userRepository.findByTeamAndUserRoleIn(teamOrNull, roles);
-
-        // 팀 없는 사용자 제외 + 이름순 정렬
-        users = users.stream().filter(u -> u.getTeam() != null).sorted(Comparator.comparing(User::getName)).toList();
+        // 2) 대상 사용자: 그 학기의 CORE/LEAD/ORGANIZER, 팀 필터 적용
+        List<Staff> users = staffOf(semester, teamOrNull);
 
         // 사용자 없으면 헤더만
         if (users.isEmpty()) {
@@ -324,9 +324,9 @@ public class CoreAttendanceService {
         sb.append(",출석,지각,사전 승인,결석\n");
 
         // Rows
-        for (User u : users) {
-            sb.append(escape(u.getName()));
-            Long uid = u.getId();
+        for (Staff u : users) {
+            sb.append(escape(u.name()));
+            Long uid = u.userId();
 
             int present = 0;
             int late = 0;
@@ -361,13 +361,54 @@ public class CoreAttendanceService {
     /* ===================== helpers ===================== */
 
     /**
-     * date로 meeting을 보장하고 meetingId 반환
+     * date로 meeting을 보장하고 meetingId 반환. 지난 학기 날짜면 409.
      */
-    @Transactional
-    protected Long ensureMeetingAndGetId(LocalDate date) {
+    private Long ensureEditableMeetingAndGetId(LocalDate date) {
         return meetingRepository.findByMeetingDate(date)
-                .map(Meeting::getId)
-                .orElseGet(() -> meetingRepository.save(Meeting.builder().meetingDate(date).build()).getId());
+                .map(m -> {
+                    currentSemesterService.requireOpen(m.getSemester());
+                    return m.getId();
+                })
+                .orElseGet(() -> meetingRepository.save(Meeting.builder()
+                        .meetingDate(date)
+                        .semester(currentSemesterService.current())
+                        .build()).getId());
+    }
+
+    private AdmissionSemester semesterOrCurrent(AdmissionSemester semesterOrNull) {
+        return semesterOrNull != null ? semesterOrNull : currentSemesterService.current();
+    }
+
+    private AdmissionSemester semesterOf(LocalDate date) {
+        return meetingRepository.findByMeetingDate(date)
+                .map(Meeting::getSemester)
+                .orElseGet(currentSemesterService::current);
+    }
+
+    /**
+     * 그 학기의 운영진. 팀이 없는 사람은 빼고 이름순으로 준다.
+     *
+     * <p>지난 학기는 보존한 명단에서 읽는다. 지금 역할로 그리면 강등된 사람이 옛 출석부에서 사라진다.
+     * 전환 체계가 생기기 전 학기는 자기 명단이 없으므로, 그 뒤 가장 가까운 명단을 쓴다.
+     */
+    private List<Staff> staffOf(AdmissionSemester semester, TeamType teamOrNull) {
+        return rosterSemesterFor(semester)
+                .map(found -> semesterRosterRepository.findAllBySemesterAndRoleIn(found, STAFF_ROLES).stream()
+                        .map(r -> new Staff(r.getUserId(), r.getName(), r.getTeam())))
+                .orElseGet(() -> userRepository.findByUserRoleIn(STAFF_ROLES).stream()
+                        .map(u -> new Staff(u.getId(), u.getName(), u.getTeam())))
+                .filter(s -> s.team() != null && (teamOrNull == null || s.team() == teamOrNull))
+                .sorted(Comparator.comparing(Staff::name))
+                .toList();
+    }
+
+    private Optional<AdmissionSemester> rosterSemesterFor(AdmissionSemester semester) {
+        if (!currentSemesterService.isClosed(semester)) {
+            return Optional.empty();
+        }
+        return semesterRosterRepository.findSemesters().stream()
+                .filter(candidate -> !candidate.isBefore(semester))
+                .min(Comparator.naturalOrder());
     }
 
     /**
@@ -387,9 +428,9 @@ public class CoreAttendanceService {
         return map;
     }
 
-    private long countStatus(List<User> users, Map<Long, AttendanceStatus> day, AttendanceStatus target) {
+    private long countStatus(List<Staff> users, Map<Long, AttendanceStatus> day, AttendanceStatus target) {
         return users.stream()
-                .filter(u -> day.getOrDefault(u.getId(), AttendanceStatus.ABSENT) == target)
+                .filter(u -> day.getOrDefault(u.userId(), AttendanceStatus.ABSENT) == target)
                 .count();
     }
 
@@ -404,6 +445,11 @@ public class CoreAttendanceService {
             return AttendanceStatus.from(value);
         }
         return AttendanceStatus.ABSENT;
+    }
+
+    /** 출석부 한 줄의 주인. 지금 사용자일 수도, 지난 학기 명단일 수도 있다. */
+    private record Staff(Long userId, String name, TeamType team) {
+
     }
 
     public record UserIdValidationResult(List<Long> validIds, List<Long> invalidIds) {
