@@ -242,7 +242,7 @@ class RecruitCoreRoundFlowTest {
         return serviceAt(now).submit(applicant.getId(), new RecruitCoreApplicationCreateRequest(
             new RecruitCoreApplicationSnapshotRequest(
                 "홍길동", "12200001", "01000000001", "컴퓨터공학과", "hong@inha.edu"),
-            "TECH", "motivation", "wish", "strengths", "pledge", List.of(fileKey), null, null)).applicationId();
+            "TECH", "motivation", "wish", "strengths", "pledge", List.of(fileKey), null, null, null, null)).applicationId();
     }
 
     private void reject(Long id) {

@@ -2,6 +2,7 @@ package inha.gdgoc.domain.recruit.form.service;
 
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.file;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.form;
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.teamForm;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.text;
 import static inha.gdgoc.domain.semester.SemesterFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,10 +20,12 @@ import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepositor
 import inha.gdgoc.domain.recruit.core.service.RecruitCoreApplicationService;
 import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
+import inha.gdgoc.domain.recruit.form.exception.RecruitFormErrorCode;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
@@ -101,7 +104,7 @@ class RecruitFormSubmissionTest {
     @Test
     void 예전_화면이_보낸_운영진_지원서도_같은_모양으로_남는다() {
         Long id = coreService.submit(applicant.getId(), new RecruitCoreApplicationCreateRequest(
-            snapshot(), "TECH", "동기", "역할", "강점", "각오", List.of(), null, null)).applicationId();
+            snapshot(), "TECH", "동기", "역할", "강점", "각오", List.of(), null, null, null, null)).applicationId();
         reload();
 
         // 마지막은 예전 화면에 없던 「면접 가능 일시」다.
@@ -155,6 +158,43 @@ class RecruitFormSubmissionTest {
             .containsExactly(List.of(new RecruitAnswerFile("포트폴리오.pdf", "https://signed")));
     }
 
+    // 두 질문의 id 가 같아도 답이 섞이지 않아야 한다. id 는 공통과 팀에서 따로 만든다.
+    @Test
+    void 공통_질문_뒤에_희망_팀의_질문을_이어서_보존한다() {
+        documentService.saveForm(RecruitType.CORE, 0, form(text("q1", "공통 질문", true, 100)), null);
+        documentService.saveTeamForm(TeamType.TECH, 0, teamForm(text("q1", "TECH 질문", true, 100)), null);
+        documentService.saveTeamForm(TeamType.BD, 0, teamForm(text("q1", "BD 질문", true, 100)), null);
+        Long id = submitTeam("TECH", 1, Map.of("q1", "TECH 답변"));
+        documentService.saveTeamForm(TeamType.TECH, 1, teamForm(), null);
+        reload();
+
+        assertThat(coreAnswers(id))
+            .extracting(RecruitFormAnswer::label, RecruitFormAnswer::value, RecruitFormAnswer::team)
+            .containsExactly(
+                tuple("공통 질문", "공통 답변", null),
+                tuple("TECH 질문", "TECH 답변", TeamType.TECH));
+    }
+
+    @Test
+    void 팀_질문을_본_그대로_답한_지원서만_받는다() {
+        documentService.saveForm(RecruitType.CORE, 0, form(text("q1", "공통 질문", true, 100)), null);
+        documentService.saveTeamForm(TeamType.TECH, 0, teamForm(text("t1", "TECH 질문", true, 100)), null);
+
+        // 팀 질문이 생기기 전 화면, 예전 판을 본 화면, 필수 답이 빠진 지원서
+        assertSubmitFails(RecruitFormErrorCode.FORM_CHANGED, null, null);
+        assertSubmitFails(RecruitFormErrorCode.FORM_CHANGED, 0, Map.of("t1", "답변"));
+        assertSubmitFails(RecruitFormErrorCode.FORM_CHANGED, 1, Map.of("removed", "답변"));
+        assertSubmitFails(RecruitFormErrorCode.ANSWER_INVALID, 1, Map.of());
+
+        // 질문이 없는 팀이면 예전 화면에서 낸 지원서도 받는다.
+        assertThat(submitTeam("BD", null, null)).isNotNull();
+    }
+
+    private void assertSubmitFails(RecruitFormErrorCode code, Integer teamRevision, Map<String, Object> answers) {
+        assertThatThrownBy(() -> submitTeam("TECH", teamRevision, answers))
+            .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(code));
+    }
+
     @Test
     void 예전_양식을_본_부원_지원서는_받지_않는다() {
         documentService.saveForm(RecruitType.MEMBER, 0, form(text("q1", "하고 싶은 말", true, 100)), null);
@@ -166,7 +206,13 @@ class RecruitFormSubmissionTest {
 
     private Long submitCore(int revision, Map<String, Object> answers) {
         return coreService.submit(applicant.getId(), new RecruitCoreApplicationCreateRequest(
-            snapshot(), "TECH", null, null, null, null, List.of(), revision, answers)).applicationId();
+            snapshot(), "TECH", null, null, null, null, List.of(), revision, answers, 0, Map.of())).applicationId();
+    }
+
+    private Long submitTeam(String team, Integer teamRevision, Map<String, Object> teamAnswers) {
+        return coreService.submit(applicant.getId(), new RecruitCoreApplicationCreateRequest(
+            snapshot(), team, null, null, null, null, List.of(), 1, Map.of("q1", "공통 답변"),
+            teamRevision, teamAnswers)).applicationId();
     }
 
     private List<RecruitFormAnswer> coreAnswers(Long id) {
