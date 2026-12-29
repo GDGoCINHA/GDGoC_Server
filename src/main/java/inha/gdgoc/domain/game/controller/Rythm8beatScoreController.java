@@ -8,6 +8,7 @@ import inha.gdgoc.domain.game.dto.request.Rythm8beatScoreRequest;
 import inha.gdgoc.domain.game.dto.response.Rythm8beatRankingResponse;
 import inha.gdgoc.domain.game.service.Rythm8beatScoreService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
 import inha.gdgoc.global.security.annotation.Condition;
@@ -45,6 +46,7 @@ public class Rythm8beatScoreController {
 
     /** 되돌릴 수 없다. 나머지와 달리 공개하지 않는다. */
     @Authorize(@Condition(atLeast = UserRole.CORE))
+    @AuditAction("리듬게임 점수 전체 삭제")
     @DeleteMapping("/scores/all")
     public ResponseEntity<ApiResponse<Void, Void>> resetAll() {
         rythm8beatScoreService.resetAll();

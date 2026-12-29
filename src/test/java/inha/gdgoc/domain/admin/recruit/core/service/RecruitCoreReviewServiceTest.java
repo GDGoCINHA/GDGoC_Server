@@ -33,6 +33,7 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetails;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.ErrorCode;
 import jakarta.persistence.EntityManager;
@@ -158,6 +159,7 @@ class RecruitCoreReviewServiceTest {
         assertFails(RecruitCoreReviewErrorCode.ENOUGH_APPROVALS, () -> reject(leadB));
 
         accept(organizer);
+        assertThat(AuditDetails.current()).contains("역할: GUEST → CORE", "결과: INTERVIEW → ACCEPTED");
         RecruitCoreReviewResponse done = reviewService.getReview(id, leadA);
         assertThat(done.resultStatus()).isEqualTo(RecruitCoreResultStatus.ACCEPTED);
         assertThat(done.result().byName()).isEqualTo("사용자9104");

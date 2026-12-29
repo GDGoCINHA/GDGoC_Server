@@ -7,6 +7,7 @@ import inha.gdgoc.domain.game.dto.request.GameQuestionRequest;
 import inha.gdgoc.domain.game.dto.response.GameQuestionResponse;
 import inha.gdgoc.domain.game.service.GameQuestionService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
 import inha.gdgoc.global.security.annotation.Condition;
@@ -28,6 +29,7 @@ public class GameQuestionController {
 
     // 얘 api 엔드포인트 바뀜!
     @Authorize(@Condition(atLeast = UserRole.CORE))
+    @AuditAction("게임 문제 등록")
     @PostMapping
     public ResponseEntity<ApiResponse<Void, Void>> saveQuestion(
             @RequestBody GameQuestionRequest gameQuestionRequest

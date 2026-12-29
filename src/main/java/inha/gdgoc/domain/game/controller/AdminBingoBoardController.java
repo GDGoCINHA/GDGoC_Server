@@ -6,6 +6,7 @@ import inha.gdgoc.domain.game.dto.request.BingoBoardUpdateRequest;
 import inha.gdgoc.domain.game.dto.response.BingoBoardResponse;
 import inha.gdgoc.domain.game.service.BingoBoardService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.AccessGuard;
@@ -28,6 +29,7 @@ public class AdminBingoBoardController {
     private final BingoBoardService bingoBoardService;
     private final AccessGuard accessGuard;
 
+    @AuditAction("빙고판 수정")
     @PutMapping("/boards/{teamNumber}")
     public ResponseEntity<ApiResponse<BingoBoardResponse, Void>> updateBoard(
             @AuthenticationPrincipal TokenProvider.CustomUserDetails me,

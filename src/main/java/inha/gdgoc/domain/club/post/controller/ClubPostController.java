@@ -3,6 +3,7 @@ package inha.gdgoc.domain.club.post.controller;
 import inha.gdgoc.domain.club.post.dto.request.ClubPostRequest;
 import inha.gdgoc.domain.club.post.service.ClubPostService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.AccessGuard;
@@ -54,6 +55,7 @@ public class ClubPostController {
     return ResponseEntity.ok(ApiResponse.ok("CLUB_POST_UPDATED"));
   }
 
+  @AuditAction("소모임 글 삭제")
   @DeleteMapping("/{postId}")
   public ResponseEntity<ApiResponse<Void, Void>> delete(
       @AuthenticationPrincipal CustomUserDetails me,

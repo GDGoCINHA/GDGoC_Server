@@ -9,6 +9,7 @@ import inha.gdgoc.domain.core.attendance.dto.response.TeamResponse;
 import inha.gdgoc.domain.core.attendance.service.CoreAttendanceService;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.user.enums.TeamType;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
@@ -54,6 +55,7 @@ public class CoreAttendanceController {
     }
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @AuditAction("운영진 회의 등록")
     @PostMapping
     public ResponseEntity<ApiResponse<DateListResponse, Void>> createDate(@Valid @RequestBody CreateDateRequest request) {
         service.addDate(request.getDate());
@@ -61,6 +63,7 @@ public class CoreAttendanceController {
     }
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @AuditAction("운영진 회의 삭제")
     @DeleteMapping("/{date}")
     public ResponseEntity<ApiResponse<DateListResponse, Void>> deleteDate(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         service.deleteDate(date.toString());
@@ -94,6 +97,7 @@ public class CoreAttendanceController {
     /* ===== 특정 날짜 출석 일괄 저장 (멱등 스냅샷) ===== */
     // Body: { "userIds": ["1","2",...], "status": "PRESENT" }
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @AuditAction("운영진 출석 기록")
     @PutMapping("/{date}/attendance")
     public ResponseEntity<ApiResponse<Map<String, Object>, Void>> saveAttendanceSnapshot(@AuthenticationPrincipal CustomUserDetails me, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, @RequestBody @Valid SetAttendanceRequest req) {
         var userIds = req.safeUserIds();
@@ -118,6 +122,7 @@ public class CoreAttendanceController {
 
     /* ===== 날짜 요약(CSV) ===== */
     @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("운영진 출석 다운로드")
     @GetMapping(value = "/{date}/summary.csv", produces = "text/csv; charset=UTF-8")
     public ResponseEntity<String> summaryCsv(@AuthenticationPrincipal CustomUserDetails me, @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, @RequestParam(required = false) TeamType team) {
         TeamType effective = service.resolveEffectiveTeam(me.getRole(), me.getTeam(), team);
@@ -128,6 +133,7 @@ public class CoreAttendanceController {
     }
 
     @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("운영진 출석 전체 다운로드")
     @GetMapping(value = "/summary.csv", produces = "text/csv; charset=UTF-8")
     public ResponseEntity<String> summaryCsvAll(
             @AuthenticationPrincipal CustomUserDetails me,

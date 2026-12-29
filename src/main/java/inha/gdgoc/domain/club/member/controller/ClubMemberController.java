@@ -8,6 +8,7 @@ import inha.gdgoc.domain.club.member.dto.response.ClubMemberCandidateResponse;
 import inha.gdgoc.domain.club.member.dto.response.ClubMemberResponse;
 import inha.gdgoc.domain.club.member.service.ClubMemberService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.AccessGuard;
@@ -79,6 +80,7 @@ public class ClubMemberController {
   }
 
   /** 여러 명을 신청 없이 바로 멤버로 넣는다. 리더와 운영진만. */
+  @AuditAction("소모임원 일괄 추가")
   @PostMapping("/members/bulk")
   public ResponseEntity<ApiResponse<ClubMemberAddResponse, Void>> addMembers(
       @AuthenticationPrincipal CustomUserDetails me,

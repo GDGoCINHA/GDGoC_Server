@@ -6,6 +6,7 @@ import inha.gdgoc.domain.club.reaction.dto.response.ClubLikeResponse;
 import inha.gdgoc.domain.club.reaction.enums.ClubTargetType;
 import inha.gdgoc.domain.club.reaction.service.ClubReactionService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -74,6 +75,7 @@ public class ClubReactionController {
   }
 
   /** 작성자, 해당 팀 리더, 운영진. 소프트 삭제. */
+  @AuditAction("소모임 댓글 삭제")
   @DeleteMapping("/api/v1/club-comments/{commentId}")
   public ResponseEntity<ApiResponse<Void, Void>> deleteComment(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long commentId) {

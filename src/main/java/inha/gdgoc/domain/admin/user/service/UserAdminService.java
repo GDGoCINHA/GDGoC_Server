@@ -8,6 +8,7 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetail;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
@@ -276,6 +277,8 @@ public class UserAdminService {
         if (!isTeamAssignableRole(newRole)) {
             newTeam = null;
         }
+        AuditDetail.change("역할", target.getUserRole(), newRole);
+        AuditDetail.change("팀", target.getTeam(), newTeam);
         target.changeRole(newRole);
         target.changeTeam(newTeam);
         userRepository.save(target);

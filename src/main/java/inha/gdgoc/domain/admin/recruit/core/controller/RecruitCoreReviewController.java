@@ -9,6 +9,7 @@ import inha.gdgoc.domain.admin.recruit.core.dto.response.RecruitCoreInterviewerC
 import inha.gdgoc.domain.admin.recruit.core.dto.response.RecruitCoreReviewResponse;
 import inha.gdgoc.domain.admin.recruit.core.service.RecruitCoreReviewService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -39,6 +40,7 @@ public class RecruitCoreReviewController {
 
     private final RecruitCoreReviewService reviewService;
 
+    @AuditAction("운영진 지원 심사 열람")
     @GetMapping("/review")
     public ResponseEntity<ApiResponse<RecruitCoreReviewResponse, Void>> getReview(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long applicationId) {
@@ -54,6 +56,7 @@ public class RecruitCoreReviewController {
     }
 
     /** 서류를 통과시키고 면접으로 넘긴다. */
+    @AuditAction("운영진 면접 등록")
     @PostMapping("/interview")
     public ResponseEntity<ApiResponse<RecruitCoreReviewResponse, Void>> startInterview(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long applicationId,
@@ -61,6 +64,7 @@ public class RecruitCoreReviewController {
         return saved(reviewService.startInterview(applicationId, me.getUserId(), request));
     }
 
+    @AuditAction("운영진 면접 수정")
     @PutMapping("/interview")
     public ResponseEntity<ApiResponse<RecruitCoreReviewResponse, Void>> updateInterview(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long applicationId,
@@ -68,6 +72,7 @@ public class RecruitCoreReviewController {
         return saved(reviewService.updateInterview(applicationId, me.getUserId(), request));
     }
 
+    @AuditAction("운영진 지원 투표")
     @PutMapping("/vote")
     public ResponseEntity<ApiResponse<RecruitCoreReviewResponse, Void>> vote(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long applicationId,
@@ -75,12 +80,14 @@ public class RecruitCoreReviewController {
         return saved(reviewService.vote(applicationId, me.getUserId(), request));
     }
 
+    @AuditAction("운영진 지원 투표 취소")
     @DeleteMapping("/vote")
     public ResponseEntity<ApiResponse<RecruitCoreReviewResponse, Void>> cancelVote(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long applicationId) {
         return saved(reviewService.cancelVote(applicationId, me.getUserId()));
     }
 
+    @AuditAction("운영진 지원 메모 등록")
     @PostMapping("/notes")
     public ResponseEntity<ApiResponse<RecruitCoreReviewResponse, Void>> addNote(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long applicationId,
@@ -88,6 +95,7 @@ public class RecruitCoreReviewController {
         return saved(reviewService.addNote(applicationId, me.getUserId(), request));
     }
 
+    @AuditAction("운영진 지원 메모 수정")
     @PutMapping("/notes/{noteId}")
     public ResponseEntity<ApiResponse<RecruitCoreReviewResponse, Void>> updateNote(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long applicationId, @PathVariable Long noteId,
@@ -95,6 +103,7 @@ public class RecruitCoreReviewController {
         return saved(reviewService.updateNote(applicationId, noteId, me.getUserId(), request));
     }
 
+    @AuditAction("운영진 지원 메모 삭제")
     @DeleteMapping("/notes/{noteId}")
     public ResponseEntity<ApiResponse<RecruitCoreReviewResponse, Void>> deleteNote(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long applicationId, @PathVariable Long noteId) {

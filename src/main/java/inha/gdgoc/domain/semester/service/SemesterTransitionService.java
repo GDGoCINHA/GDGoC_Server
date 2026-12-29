@@ -23,6 +23,7 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetail;
 import inha.gdgoc.global.exception.BusinessException;
 import java.time.Instant;
 import java.util.Comparator;
@@ -129,6 +130,8 @@ public class SemesterTransitionService {
 
         Map<UserRole, Long> rolesAfter =
             countByRole(roster.stream().map(SemesterRoster::getRoleAfter).filter(Objects::nonNull));
+        AuditDetail.change("학기", from.label(), to.label());
+        AuditDetail.put("전환 뒤 인원", rolesAfter);
         log.warn("[semester] 학기 전환 - from={}, to={}, roster={}, rolesAfter={}, by={}",
             from, to, roster.size(), rolesAfter, actorId);
         return new SemesterTransitionResponse(

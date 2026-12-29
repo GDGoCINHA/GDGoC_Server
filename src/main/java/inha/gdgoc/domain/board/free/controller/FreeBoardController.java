@@ -10,6 +10,7 @@ import inha.gdgoc.domain.board.free.dto.response.FreeBoardDetailResponse;
 import inha.gdgoc.domain.board.free.dto.response.FreeBoardSummaryResponse;
 import inha.gdgoc.domain.board.free.service.FreeBoardService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
@@ -78,6 +79,7 @@ public class FreeBoardController {
         ApiResponse.ok(FREE_CREATED, freeBoardService.createPost(req, me.getUserId())));
   }
 
+  @AuditAction("자유게시판 글 수정")
   @PatchMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> updatePost(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -87,6 +89,7 @@ public class FreeBoardController {
     return ResponseEntity.ok(ApiResponse.ok(FREE_UPDATED));
   }
 
+  @AuditAction("자유게시판 글 삭제")
   @DeleteMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> deletePost(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long id) {
@@ -112,6 +115,7 @@ public class FreeBoardController {
         ApiResponse.ok(FREE_DELETED_LIST_RETRIEVED, result, PageMeta.of(result)));
   }
 
+  @AuditAction("자유게시판 글 복구")
   @PostMapping("/{id}/restore")
   public ResponseEntity<ApiResponse<Void, Void>> restorePost(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long id) {

@@ -6,6 +6,7 @@ import inha.gdgoc.domain.guestbook.dto.request.LuckyDrawRequest;
 import inha.gdgoc.domain.guestbook.dto.response.GuestbookEntryResponse;
 import inha.gdgoc.domain.guestbook.dto.response.LuckyDrawWinnerResponse;
 import inha.gdgoc.domain.guestbook.service.GuestbookService;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class GuestbookController {
 
     /* ===== 방명록: 등록(자동 응모) ===== */
     // 운영진 PC에서 손목밴드 번호 + 이름 입력 → 저장 + 자동 응모 상태로 들어감
+    @AuditAction("방명록 등록")
     @PostMapping("/entries")
     public ResponseEntity<ApiResponse<GuestbookEntryResponse, Void>> createEntry(@Valid @RequestBody GuestbookCreateRequest req) {
         GuestbookEntryResponse saved = service.register(req.wristbandSerial(), req.name());
@@ -40,6 +42,7 @@ public class GuestbookController {
     }
 
     /* ===== 방명록: 목록 ===== */
+    @AuditAction("방명록 목록 열람")
     @GetMapping("/entries")
     public ResponseEntity<ApiResponse<List<GuestbookEntryResponse>, Void>> listEntries() {
         var result = service.listEntries();
@@ -47,12 +50,14 @@ public class GuestbookController {
     }
 
     /* ===== 방명록: 단건 조회(필요하면) ===== */
+    @AuditAction("방명록 열람")
     @GetMapping("/entries/{entryId}")
     public ResponseEntity<ApiResponse<GuestbookEntryResponse, Void>> getEntry(@PathVariable Long entryId) {
         return ResponseEntity.ok(ApiResponse.ok(GuestbookMessage.ENTRY_RETRIEVED_SUCCESS, service.get(entryId)));
     }
 
     /* ===== 방명록: 삭제(운영 중 실수 입력 정정용) ===== */
+    @AuditAction("방명록 삭제")
     @DeleteMapping("/entries/{entryId}")
     public ResponseEntity<ApiResponse<Map<String, Object>, Void>> deleteEntry(@PathVariable Long entryId) {
         service.delete(entryId);
@@ -61,6 +66,7 @@ public class GuestbookController {
 
     /* ===== 럭키드로우: 추첨 ===== */
     // 요청 예시: { "count": 3, "excludeWinnerIds": [1,2] } 같은 확장도 가능
+    @AuditAction("방명록 추첨")
     @PostMapping("/lucky-draw")
     public ResponseEntity<ApiResponse<List<LuckyDrawWinnerResponse>, Void>> drawWinners(@Valid @RequestBody LuckyDrawRequest req) {
         List<LuckyDrawWinnerResponse> winners = service.draw(req);
@@ -68,12 +74,14 @@ public class GuestbookController {
     }
 
     /* ===== 럭키드로우: 당첨자 목록 ===== */
+    @AuditAction("방명록 당첨자 열람")
     @GetMapping("/lucky-draw/winners")
     public ResponseEntity<ApiResponse<List<LuckyDrawWinnerResponse>, Void>> listWinners() {
         return ResponseEntity.ok(ApiResponse.ok(GuestbookMessage.WINNER_LIST_RETRIEVED_SUCCESS, service.listWinners()));
     }
 
     /* ===== 럭키드로우: 리셋(테스트/리허설용) ===== */
+    @AuditAction("방명록 추첨 초기화")
     @PostMapping("/lucky-draw/reset")
     public ResponseEntity<ApiResponse<Map<String, Object>, Void>> resetWinners() {
         long updated = service.resetWinners();

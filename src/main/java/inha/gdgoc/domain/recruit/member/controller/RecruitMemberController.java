@@ -25,6 +25,7 @@ import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.resource.dto.response.PresignedUploadResponse;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberPeriodService;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
@@ -206,6 +207,7 @@ public class RecruitMemberController {
 
     @Operation(summary = "특정 멤버 가입 신청서 조회", security = {@SecurityRequirement(name = "BearerAuth")})
     @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("부원 지원서 열람")
     @GetMapping("/{memberId}")
     public ResponseEntity<ApiResponse<SpecifiedMemberResponse, Void>> getSpecifiedMember(
             @AuthenticationPrincipal CustomUserDetails me,
@@ -223,6 +225,7 @@ public class RecruitMemberController {
             security = { @SecurityRequirement(name = "BearerAuth") }
     )
     @PreAuthorize(LEAD_OR_HR_RULE)
+    @AuditAction("회비 납부 처리")
     @PatchMapping("/{memberId}/payment")
     public ResponseEntity<ApiResponse<Void, Void>> updatePayment(
             @PathVariable Long memberId,
@@ -245,6 +248,7 @@ public class RecruitMemberController {
             security = { @SecurityRequirement(name = "BearerAuth") }
     )
     @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("부원 지원서 목록 열람")
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<RecruitMemberSummaryResponse>, PageMeta>> getMembers(
             @AuthenticationPrincipal CustomUserDetails me,

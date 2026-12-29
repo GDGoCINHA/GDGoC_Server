@@ -7,6 +7,7 @@ import inha.gdgoc.domain.board.free.dto.request.FreeBoardCommentUpdateRequest;
 import inha.gdgoc.domain.board.free.dto.response.FreeBoardCommentResponse;
 import inha.gdgoc.domain.board.free.service.FreeBoardCommentService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -59,6 +60,7 @@ public class FreeBoardCommentController {
     return ResponseEntity.ok(ApiResponse.ok(FREE_COMMENT_CREATED, id));
   }
 
+  @AuditAction("자유게시판 댓글 수정")
   @PatchMapping("/comments/{commentId}")
   public ResponseEntity<ApiResponse<Void, Void>> updateComment(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -69,6 +71,7 @@ public class FreeBoardCommentController {
     return ResponseEntity.ok(ApiResponse.ok(FREE_COMMENT_UPDATED));
   }
 
+  @AuditAction("자유게시판 댓글 삭제")
   @DeleteMapping("/comments/{commentId}")
   public ResponseEntity<ApiResponse<Void, Void>> deleteComment(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long commentId) {

@@ -15,6 +15,7 @@ import inha.gdgoc.domain.recruit.core.service.RecruitCoreApplicationService;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberPeriodResponse;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberPeriodService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -59,6 +60,7 @@ public class RecruitPeriodAdminController {
             ApiResponse.ok(RECRUIT_PERIOD_RETRIEVED, describe(recruitType)));
     }
 
+    @AuditAction("모집 기간 수정")
     @PutMapping
     public ResponseEntity<ApiResponse<RecruitPeriodAdminResponse, Void>> updatePeriod(
         @AuthenticationPrincipal CustomUserDetails me,
@@ -86,6 +88,7 @@ public class RecruitPeriodAdminController {
                 RecruitPeriodAdminResponse.of(saved.window(), true, saved.notice())));
     }
 
+    @AuditAction("모집 기간 삭제")
     @DeleteMapping
     public ResponseEntity<ApiResponse<RecruitPeriodAdminResponse, Void>> clearPeriod(
         @AuthenticationPrincipal CustomUserDetails me, @PathVariable RecruitType recruitType) {

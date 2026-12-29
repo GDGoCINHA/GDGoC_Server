@@ -10,6 +10,7 @@ import inha.gdgoc.domain.eventapplication.enums.ApplicationStatus;
 import inha.gdgoc.domain.eventapplication.service.EventApplicantAdminService;
 import inha.gdgoc.domain.eventapplication.service.EventCheckinService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -47,6 +48,7 @@ public class AdminEventApplicantController {
   private final EventApplicantAdminService eventApplicantAdminService;
   private final EventCheckinService eventCheckinService;
 
+  @AuditAction("행사 신청자 열람")
   @GetMapping
   public ResponseEntity<ApiResponse<Page<ApplicantResponse>, PageMeta>> listApplicants(
       @PathVariable Long eventBoardId,
@@ -61,6 +63,7 @@ public class AdminEventApplicantController {
   }
 
   /** 파일 응답이라 ApiResponse 로 감싸지 않는다. */
+  @AuditAction("행사 신청자 다운로드")
   @GetMapping("/export")
   public ResponseEntity<byte[]> exportCsv(
       @PathVariable Long eventBoardId, @RequestParam(required = false) ApplicationStatus status) {
@@ -83,6 +86,7 @@ public class AdminEventApplicantController {
         ApiResponse.ok(CHECKIN_TOKEN_ISSUED, eventCheckinService.issueToken(eventBoardId)));
   }
 
+  @AuditAction("행사 출석 처리")
   @PatchMapping("/{applicationId}/attendance")
   public ResponseEntity<ApiResponse<Void, Void>> updateAttendance(
       @PathVariable Long eventBoardId,
@@ -92,6 +96,7 @@ public class AdminEventApplicantController {
     return ResponseEntity.ok(ApiResponse.ok(ATTENDANCE_UPDATED));
   }
 
+  @AuditAction("행사 신청자 추가")
   @PostMapping
   public ResponseEntity<ApiResponse<Long, Void>> registerProxy(
       @PathVariable Long eventBoardId, @Valid @RequestBody ProxyApplicationRequest req) {

@@ -10,6 +10,7 @@ import inha.gdgoc.domain.board.event.dto.response.EventBoardDetailResponse;
 import inha.gdgoc.domain.board.event.dto.response.EventBoardSummaryResponse;
 import inha.gdgoc.domain.board.event.service.EventBoardService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
@@ -65,6 +66,7 @@ public class EventBoardController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("행사 글 등록")
   @PostMapping
   public ResponseEntity<ApiResponse<Long, Void>> createEventBoard(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -74,6 +76,7 @@ public class EventBoardController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("행사 글 수정")
   @PatchMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> updateEventBoard(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -83,6 +86,7 @@ public class EventBoardController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("행사 글 삭제")
   @DeleteMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> deleteEventBoard(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -104,6 +108,7 @@ public class EventBoardController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("행사 글 복구")
   @PostMapping("/{id}/restore")
   public ResponseEntity<ApiResponse<Void, Void>> restoreEventBoard(
       @AuthenticationPrincipal CustomUserDetails me,

@@ -15,6 +15,7 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetail;
 import inha.gdgoc.global.config.jwt.TokenProvider;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.security.AccessGuard;
@@ -369,6 +370,7 @@ public class AuthService {
       throw new IllegalArgumentException("관리자 아이디 또는 비밀번호가 올바르지 않습니다.");
     }
 
+    AuditDetail.actor(credential.getLoginId());
     TokenDto tokens = generateAdminTokens(credential);
     return LoginSuccessResponse.of(tokens, AuthUserResponse.admin(credential.getLoginId()));
   }

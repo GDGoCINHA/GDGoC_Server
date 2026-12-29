@@ -4,6 +4,7 @@ import inha.gdgoc.domain.admin.recruit.core.dto.request.RecruitCoreRoundUpdateRe
 import inha.gdgoc.domain.recruit.core.dto.RecruitCoreRoundInfo;
 import inha.gdgoc.domain.recruit.core.service.RecruitCoreRoundService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -41,6 +42,7 @@ public class RecruitCoreRoundAdminController {
         return ResponseEntity.ok(ApiResponse.ok(ROUND_RETRIEVED, roundService.getCurrent()));
     }
 
+    @AuditAction("운영진 모집 차수 수정")
     @PutMapping
     public ResponseEntity<ApiResponse<RecruitCoreRoundInfo, Void>> updateRound(
         @AuthenticationPrincipal CustomUserDetails me,
