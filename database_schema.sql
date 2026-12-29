@@ -1,5 +1,8 @@
 -- GDGoC Inha Univ. Database Schema
 -- DBMS: PostgreSQL
+--
+-- 새 DB 에 가장 먼저 넣는 기준 스키마다. 서버가 뜨면서 Flyway 가 db/migration 을 이 위에 차례로 적용한다.
+-- 그러므로 이미 마이그레이션이 바꾸는 내용을 여기에 미리 반영하지 않는다. DatabaseSchemaTest 가 지킨다.
 
 -- 1. 유저 (users)
 CREATE TABLE IF NOT EXISTS users (
@@ -131,7 +134,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     id BIGSERIAL PRIMARY KEY,
     meeting_id BIGINT NOT NULL REFERENCES meetings(id),
     user_id BIGINT NOT NULL REFERENCES users(id),
-    status VARCHAR(32) NOT NULL DEFAULT 'ABSENT',
+    present BOOLEAN NOT NULL DEFAULT FALSE, -- V20260317 이 status 로 바꾼다
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_by BIGINT REFERENCES users(id),
     UNIQUE (meeting_id, user_id)

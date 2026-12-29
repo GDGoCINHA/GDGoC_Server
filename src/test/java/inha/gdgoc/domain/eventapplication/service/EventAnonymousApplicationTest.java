@@ -3,6 +3,8 @@ package inha.gdgoc.domain.eventapplication.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import inha.gdgoc.domain.board.event.entity.EventBoard;
+import inha.gdgoc.domain.board.event.repository.EventBoardRepository;
 import inha.gdgoc.domain.eventapplication.dto.request.AnonymousApplicationRequest;
 import inha.gdgoc.domain.eventapplication.dto.request.EventApplicationSubmitRequest;
 import inha.gdgoc.domain.eventapplication.dto.request.EventApplicationSubmitRequest.AnswerEntry;
@@ -13,6 +15,7 @@ import inha.gdgoc.domain.eventapplication.enums.QuestionType;
 import inha.gdgoc.domain.eventapplication.exception.EventApplicationErrorCode;
 import inha.gdgoc.domain.eventapplication.repository.EventApplicationFormRepository;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
@@ -42,15 +45,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class EventAnonymousApplicationTest {
 
-  private static final Long BOARD_ID = 4343L;
   private static final String MEMBER_STUDENT_ID = "12200002";
 
   @Autowired private EventApplicationService eventApplicationService;
   @Autowired private EventApplicantAdminService eventApplicantAdminService;
   @Autowired private EventApplicationFormRepository formRepository;
+  @Autowired private EventBoardRepository eventBoardRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private EntityManager entityManager;
 
+  private Long boardId;
   private Long userId;
   private Long questionId;
 
@@ -68,10 +72,17 @@ class EventAnonymousApplicationTest {
                 .build());
     user.changeRole(UserRole.MEMBER);
     userId = user.getId();
+    LocalDate eventDate = LocalDate.now().plusDays(1);
+    boardId =
+        eventBoardRepository
+            .save(
+                EventBoard.create(
+                    "행사", eventDate, eventDate, TeamType.TECH, null, "본문", true, userId, "홍길동"))
+            .getId();
 
     EventApplicationForm form =
         EventApplicationForm.create(
-            BOARD_ID,
+            boardId,
             "강연 & ROUND TABLE",
             // 날짜를 고정하면 그 날이 지난 뒤부터 EVENT_ENDED 가드에 걸려 테스트가 깨진다.
             LocalDate.now().plusDays(1),
@@ -94,7 +105,7 @@ class EventAnonymousApplicationTest {
   @DisplayName("계정 신청과 비로그인 신청이 관리자 목록·CSV 에 함께 나온다")
   void adminSeesBothKinds() {
     eventApplicationService.apply(
-        BOARD_ID,
+        boardId,
         new EventApplicationSubmitRequest(List.of(new AnswerEntry(questionId, "계정"))),
         userId,
         UserRole.MEMBER);
@@ -102,7 +113,7 @@ class EventAnonymousApplicationTest {
 
     List<ApplicantResponse> applicants =
         eventApplicantAdminService
-            .listApplicants(BOARD_ID, null, PageRequest.of(0, 50, Sort.by("appliedAt")))
+            .listApplicants(boardId, null, PageRequest.of(0, 50, Sort.by("appliedAt")))
             .getContent();
 
     // inner join 이면 사용자가 없는 신청이 여기서 조용히 빠진다.
@@ -114,7 +125,7 @@ class EventAnonymousApplicationTest {
     assertThat(anonymous.phoneNumber()).isEqualTo("01012345678");
     assertThat(anonymous.answers()).containsEntry(questionId, "비로그인");
 
-    String csv = new String(eventApplicantAdminService.exportCsv(BOARD_ID, null), StandardCharsets.UTF_8);
+    String csv = new String(eventApplicantAdminService.exportCsv(boardId, null), StandardCharsets.UTF_8);
     assertThat(csv).contains("김링크").contains("12241234").contains("컴퓨터공학과");
   }
 
@@ -122,7 +133,7 @@ class EventAnonymousApplicationTest {
   @DisplayName("계정으로 신청한 학번은 로그인 없이 다시 낼 수 없다")
   void anonymousBlockedByAccountStudentId() {
     eventApplicationService.apply(
-        BOARD_ID, new EventApplicationSubmitRequest(List.of()), userId, UserRole.MEMBER);
+        boardId, new EventApplicationSubmitRequest(List.of()), userId, UserRole.MEMBER);
     flush();
 
     assertErrorCode(
@@ -145,13 +156,13 @@ class EventAnonymousApplicationTest {
     assertErrorCode(
         () ->
             eventApplicationService.apply(
-                BOARD_ID, new EventApplicationSubmitRequest(List.of()), userId, UserRole.MEMBER),
+                boardId, new EventApplicationSubmitRequest(List.of()), userId, UserRole.MEMBER),
         EventApplicationErrorCode.ALREADY_APPLIED);
   }
 
   private void applyAnonymously(String studentId) {
     eventApplicationService.applyAnonymously(
-        BOARD_ID,
+        boardId,
         new AnonymousApplicationRequest(
             "김링크",
             studentId,

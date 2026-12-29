@@ -9,7 +9,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 @Slf4j
@@ -31,7 +30,6 @@ public class AdminCredentialInitializer {
         return args -> initializeIfConfigured();
     }
 
-    @Transactional
     protected void initializeIfConfigured() {
         if (!StringUtils.hasText(adminLoginId) || !StringUtils.hasText(adminPassword)) {
             log.info("Admin credential initialization skipped (app.admin.login-id/password not configured).");
@@ -43,6 +41,8 @@ public class AdminCredentialInitializer {
                 credential -> {
                     credential.updatePasswordHash(encodedPassword);
                     credential.updateEnabled(true);
+                    // 같은 객체 안에서 부르는 메서드라 @Transactional 이 걸리지 않는다. 직접 저장한다.
+                    adminCredentialRepository.save(credential);
                 },
                 () -> adminCredentialRepository.save(AdminCredential.builder()
                         .loginId(adminLoginId.trim())

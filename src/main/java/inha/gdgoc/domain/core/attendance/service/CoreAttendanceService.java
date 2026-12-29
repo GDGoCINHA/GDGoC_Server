@@ -70,7 +70,8 @@ public class CoreAttendanceService {
         LocalDate d = LocalDate.parse(date);
         meetingRepository.findByMeetingDate(d).ifPresent(m -> {
             currentSemesterService.requireOpen(m.getSemester());
-            // FK ON DELETE CASCADE라면 meeting만 지우면 attendance도 함께 삭제됨
+            // attendance_records.meeting_id 에는 ON DELETE CASCADE 가 없다. 기록을 먼저 지운다.
+            attendanceRecordRepository.deleteByMeeting_Id(m.getId());
             meetingRepository.deleteById(m.getId());
         });
     }

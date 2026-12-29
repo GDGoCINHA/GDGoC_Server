@@ -31,6 +31,20 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+      # DatabaseSchemaTest 전용. 나머지 테스트는 H2 를 쓴다.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: schema_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - uses: actions/checkout@v4
 
@@ -80,6 +94,9 @@ jobs:
           SPRING_FLYWAY_ENABLED: "false"
           SPRING_DATA_REDIS_HOST: localhost
           SPRING_DATA_REDIS_PORT: 6379
+          SCHEMA_TEST_DB_URL: jdbc:postgresql://localhost:5432/schema_test
+          SCHEMA_TEST_DB_USERNAME: postgres
+          SCHEMA_TEST_DB_PASSWORD: postgres
         run: ./gradlew test --no-daemon --stacktrace --info --no-watch-fs
 
       - name: Publish unit-test results (check UI)

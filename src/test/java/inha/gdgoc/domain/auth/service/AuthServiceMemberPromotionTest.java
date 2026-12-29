@@ -1,10 +1,12 @@
 package inha.gdgoc.domain.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
+import inha.gdgoc.domain.auth.dto.GoogleUserInfo;
 import inha.gdgoc.domain.auth.dto.request.SignupRequest;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
@@ -35,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 없으므로 가입·로그인이 유일한 승격 지점이고, 이메일이 둘을 잇는 키다. 이 테스트가 깨지면
  * 지원자는 회비를 내고도 GUEST 로 남아 자유게시판에 글을 쓰지 못한다.
  *
- * <p>login() 은 구글 토큰 검증을 타므로 여기서는 signup() 으로 검증한다. 두 경로가 같은
+ * <p>구글 토큰 검증은 대역으로 바꾸고 signup() 으로 검증한다. login() 도 같은
  * promotePaidApplicantToMember 를 부른다.
  */
 @ActiveProfiles("test")
@@ -61,6 +63,9 @@ class AuthServiceMemberPromotionTest {
     /** 가입은 리프레시 토큰을 Redis 에 넣는다. 테스트 환경에는 Redis 가 없어 대체한다. */
     @MockitoBean
     private StringRedisTemplate redisTemplate;
+
+    @MockitoBean
+    private GoogleTokenVerifier googleTokenVerifier;
 
     @BeforeEach
     void setUp() {
@@ -127,6 +132,18 @@ class AuthServiceMemberPromotionTest {
         assertThat(roleOf("hong@inha.edu")).isEqualTo(UserRole.MEMBER);
     }
 
+    @Test
+    void 이미_가입한_구글_계정으로는_다시_가입할_수_없다() {
+        authService.signup(signupRequest("hong@inha.edu"));
+        SignupRequest again = signupRequest("hong@inha.edu");
+        again.setStudentId("12200002");
+        again.setPhoneNumber("01000000002");
+
+        assertThatThrownBy(() -> authService.signup(again))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("이미 가입한 계정");
+    }
+
     private UserRole roleOf(String email) {
         return userRepository.findByOauthSubject("oauth-" + email)
             .map(User::getUserRole)
@@ -134,9 +151,11 @@ class AuthServiceMemberPromotionTest {
     }
 
     private SignupRequest signupRequest(String email) {
+        given(googleTokenVerifier.verify("token-" + email)).willReturn(
+            GoogleUserInfo.builder().sub("oauth-" + email).email(email).build());
+
         SignupRequest request = new SignupRequest();
-        request.setOauthSubject("oauth-" + email);
-        request.setEmail(email);
+        request.setIdToken("token-" + email);
         request.setName("홍길동");
         request.setStudentId("12200001");
         request.setMajor("컴퓨터공학과");
