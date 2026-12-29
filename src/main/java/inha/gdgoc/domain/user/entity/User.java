@@ -2,6 +2,7 @@ package inha.gdgoc.domain.user.entity;
 
 import inha.gdgoc.domain.study.entity.Study;
 import inha.gdgoc.domain.study.entity.StudyAttendee;
+import inha.gdgoc.domain.user.enums.DevRole;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.entity.BaseEntity;
@@ -68,10 +69,17 @@ public class User extends BaseEntity {
     @Column(name = "email", nullable = false)
     private String email;
 
+    /** 직책. ADMIN 은 넣지 않는다. 권한을 판정할 때는 {@link #getAuthority()} 를 쓴다. */
     @Enumerated(EnumType.STRING)
     @Column(name = "user_role", nullable = false)
     @Default
     private UserRole userRole = UserRole.GUEST;
+
+    /** 직책과 별개인 유지보수 권한. DB 에서만 부여하고 회수한다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dev_role", nullable = false, length = 20)
+    @Default
+    private DevRole devRole = DevRole.GENERAL;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "team")
@@ -116,6 +124,7 @@ public class User extends BaseEntity {
         this.phoneNumber = phoneNumber;
         this.email = email;
         this.userRole = userRole;
+        this.devRole = DevRole.GENERAL;
         this.team = team;
         this.image = image;
         this.social = (social != null ? social : new SocialUrls());
@@ -173,6 +182,7 @@ public class User extends BaseEntity {
         this.social = new SocialUrls();
         this.careers = new Careers();
         this.userRole = UserRole.GUEST;
+        this.devRole = DevRole.GENERAL;
         this.team = null;
         this.withdrawnAt = now;
     }
@@ -186,6 +196,23 @@ public class User extends BaseEntity {
     public boolean isGuest() {
         return this.userRole == UserRole.GUEST;
     }
-    public void changeRole(UserRole role) { this.userRole = role; }
+
+    public boolean isAdmin() {
+        return devRole == DevRole.ADMIN;
+    }
+
+    /** 권한 등급. ADMIN 이면 직책과 무관하게 최고 권한이다. */
+    public UserRole getAuthority() {
+        return isAdmin() ? UserRole.ADMIN : userRole;
+    }
+
+    /** 직책을 바꾼다. ADMIN 여부는 바뀌지 않는다. */
+    public void changeRole(UserRole role) {
+        if (role == UserRole.ADMIN) {
+            throw new IllegalArgumentException("ADMIN 은 직책이 아닙니다.");
+        }
+        this.userRole = role;
+    }
+
     public void changeTeam(TeamType team) { this.team = team; }
 }

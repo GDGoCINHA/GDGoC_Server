@@ -89,6 +89,8 @@ Request
 
 역할 서열은 `UserRole.rank()`가 정한다: `GUEST(0) < MEMBER(1) < CORE(2) < LEAD(3) < ORGANIZER(4) < ADMIN(5)`. 비교는 항상 `UserRole.hasAtLeast(me, required)`를 쓴다.
 
+**직책과 ADMIN은 다른 값이다.** 직책은 `users.user_role`(GUEST~ORGANIZER), ADMIN은 `users.dev_role`(GENERAL·ADMIN)이다. 권한은 `User.getAuthority()`로, 표시할 직책은 `User.getUserRole()`로 읽는다. `CustomUserDetails.getRole()`은 이미 권한이다. 이유는 ADR-012에 있다.
+
 ## 공통 규약
 
 **응답** — 모든 엔드포인트는 `ApiResponse<T, M>`를 반환한다.

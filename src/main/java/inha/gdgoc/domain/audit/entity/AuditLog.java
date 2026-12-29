@@ -43,9 +43,13 @@ public class AuditLog {
   @Column(name = "actor_name", nullable = false)
   private String actorName;
 
+  /** 그때의 직책. 관리자 로그인 계정이면 비어 있다. ADMIN 을 직책에서 떼기 전 기록에는 ADMIN 이 있다. */
   @Enumerated(EnumType.STRING)
   @Column(name = "actor_role", length = 50)
   private UserRole actorRole;
+
+  @Column(name = "actor_admin", nullable = false)
+  private boolean actorAdmin;
 
   @Enumerated(EnumType.STRING)
   @Column(name = "actor_team", length = 50)

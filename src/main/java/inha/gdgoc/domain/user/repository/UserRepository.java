@@ -2,6 +2,7 @@ package inha.gdgoc.domain.user.repository;
 
 import inha.gdgoc.domain.admin.user.dto.response.UserSummaryResponse;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.DevRole;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import org.jetbrains.annotations.NotNull;
@@ -44,6 +45,9 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
     // 전체에서 주어진 역할들만 조회(오거나이저/어드민용 전체 뷰)
     List<User> findByUserRoleIn(Collection<UserRole> roles);
 
+    // 주어진 직책이거나 주어진 유지보수 권한인 사용자. 권한이 있는 사람을 찾을 때 ADMIN 과 함께 쓴다
+    List<User> findByUserRoleInOrDevRole(Collection<UserRole> roles, DevRole devRole);
+
     // 리드가 본인 팀 멤버 단일 사용자 검증/조회용
     Optional<User> findByIdAndTeam(Long id, TeamType team);
 
@@ -52,7 +56,8 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
 
     @Query("""
         select new inha.gdgoc.domain.admin.user.dto.response.UserSummaryResponse(
-            u.id, u.name, u.major, u.studentId, u.email, u.userRole, u.team
+            u.id, u.name, u.major, u.studentId, u.email, u.userRole,
+            (case when u.devRole = inha.gdgoc.domain.user.enums.DevRole.ADMIN then true else false end), u.team
         )
         from User u
         where (:q is null or :q = ''
@@ -70,11 +75,11 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
             Pageable pageable
     );
 
-    // 소모임 멤버 추가 화면의 이름 검색. q 에 null 을 넘기지 마라 — PostgreSQL 에서 lower(bytea) 로 500 이 난다.
+    // 소모임 멤버 추가 화면의 이름 검색. ADMIN 은 직책과 무관하게 나온다. q 에 null 을 넘기지 마라 — PostgreSQL 에서 lower(bytea) 로 500 이 난다.
     @Query("""
         select u from User u
         where lower(u.name) like lower(concat('%', :q, '%'))
-          and u.userRole in :roles
+          and (u.userRole in :roles or u.devRole = inha.gdgoc.domain.user.enums.DevRole.ADMIN)
         order by u.name asc, u.id asc
         """)
     List<User> searchByName(

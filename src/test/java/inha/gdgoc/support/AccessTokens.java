@@ -1,6 +1,7 @@
 package inha.gdgoc.support;
 
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.DevRole;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
@@ -27,7 +28,16 @@ public class AccessTokens {
     return "Bearer " + tokenProvider.createAccessToken(user, "test-session");
   }
 
+  /** ADMIN 을 주면 직책이 GUEST 인 ADMIN 을 만든다. 직책 없이도 최고 권한이어야 하기 때문이다. */
   public User save(UserRole role) {
+    return role == UserRole.ADMIN ? saveAdmin(UserRole.GUEST) : save(role, false);
+  }
+
+  public User saveAdmin(UserRole position) {
+    return save(position, true);
+  }
+
+  private User save(UserRole role, boolean admin) {
     String key = "token-" + role.name() + "-" + System.nanoTime();
     User user =
         userRepository.save(
@@ -38,6 +48,7 @@ public class AccessTokens {
                 .studentId(key)
                 .phoneNumber(key)
                 .email(key + "@inha.edu")
+                .devRole(admin ? DevRole.ADMIN : DevRole.GENERAL)
                 .build());
     user.changeRole(role);
     if (UserRole.hasAtLeast(role, UserRole.CORE)) {

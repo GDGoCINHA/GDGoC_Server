@@ -29,6 +29,7 @@ import inha.gdgoc.domain.recruit.core.service.RecruitCoreApplicationService;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.semester.exception.SemesterErrorCode;
 import inha.gdgoc.domain.semester.service.CurrentSemesterService;
+import inha.gdgoc.domain.semester.SemesterFixtures;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -204,11 +205,12 @@ class RecruitCoreReviewServiceTest {
     @Test
     void 면접관은_지원자를_뺀_LEAD_이상에서만_고른다() {
         Long core = userRepository.save(user("9105", UserRole.CORE, TeamType.HR)).getId();
+        Long admin = userRepository.save(SemesterFixtures.admin("9106", UserRole.MEMBER, null)).getId();
         applicant.changeRole(UserRole.LEAD);
         start(leadA);
 
         assertThat(reviewService.getCandidates(id, leadA)).extracting(RecruitCoreInterviewerCandidateResponse::userId)
-            .contains(leadA, leadB, organizer).doesNotContain(core, applicant.getId());
+            .contains(leadA, leadB, organizer, admin).doesNotContain(core, applicant.getId());
         for (Long invalid : List.of(core, applicant.getId(), -1L)) {
             assertFails(RecruitCoreReviewErrorCode.INVALID_INTERVIEWER, () -> schedule(leadA, invalid));
         }

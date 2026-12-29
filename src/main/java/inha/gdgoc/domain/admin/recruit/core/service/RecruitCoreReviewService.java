@@ -21,6 +21,7 @@ import inha.gdgoc.domain.recruit.core.enums.RecruitCoreReviewNoteKind;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreReviewNoteRepository;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.DevRole;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
@@ -61,7 +62,7 @@ public class RecruitCoreReviewService {
     @Transactional(readOnly = true)
     public List<RecruitCoreInterviewerCandidateResponse> getCandidates(Long applicationId, Long me) {
         RecruitCoreApplication application = access.forRead(applicationId, me);
-        return userRepository.findByUserRoleIn(INTERVIEWER_ROLES).stream()
+        return userRepository.findByUserRoleInOrDevRole(INTERVIEWER_ROLES, DevRole.ADMIN).stream()
             .filter(user -> !application.isOwnedBy(user.getId()))
             .sorted(Comparator.comparing(User::getName))
             .map(RecruitCoreInterviewerCandidateResponse::from)
@@ -159,7 +160,7 @@ public class RecruitCoreReviewService {
         }
         List<User> users = userRepository.findAllById(added);
         boolean allowed = users.size() == added.size() && users.stream().allMatch(user ->
-            INTERVIEWER_ROLES.contains(user.getUserRole()) && !application.isOwnedBy(user.getId()));
+            INTERVIEWER_ROLES.contains(user.getAuthority()) && !application.isOwnedBy(user.getId()));
         if (!allowed) {
             throw new BusinessException(RecruitCoreReviewErrorCode.INVALID_INTERVIEWER);
         }

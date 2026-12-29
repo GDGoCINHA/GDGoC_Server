@@ -149,3 +149,24 @@
 - 운영진 전용 변경 API와 내려받기에 `@AuditAction`을 빠뜨리면 `AuditActionCoverageTest`가 실패한다. 개인정보를 보여주는 목록·상세 조회와 부원과 함께 쓰는 API는 자동으로 잡지 못하므로 직접 붙인다.
 - 서버의 DB 계정이 표의 주인이라, DB에 직접 접속할 수 있는 사람은 트리거를 끌 수 있다. 막으려면 계정을 나누거나 외부에 복사해야 한다.
 - 보관 기간이 없어 계속 쌓인다.
+
+---
+
+### ADR-012: ADMIN은 직책이 아니라 별도 권한이다
+
+**결정**: ADMIN을 `users.user_role`에서 떼어 `users.dev_role`(GENERAL·ADMIN)에 둔다. 직책은 GUEST~ORGANIZER만 갖고, `dev_role`이 ADMIN이면 직책과 무관하게 최고 권한이다. 화면에는 `LEAD + ADMIN`처럼 함께 적는다. 부여와 회수는 DB에서만 한다.
+
+```sql
+UPDATE users SET dev_role = 'ADMIN'   WHERE id = ...;  -- 부여
+UPDATE users SET dev_role = 'GENERAL' WHERE id = ...;  -- 회수. 직책은 그대로 남는다
+```
+
+**이유**: ADMIN은 웹사이트 유지보수를 위한 권한이다. 직책과 같은 컬럼에 있으면 ADMIN을 주는 순간 그 사람이 CORE인지 LEAD인지 ORGANIZER인지 사라지고, 운영진 명단과 출석에서도 빠진다.
+
+**트레이드오프**:
+- `UserRole.ADMIN`은 권한 등급으로 남는다. 인가 코드는 토큰의 권한(`CustomUserDetails.getRole()`)만 보므로 바뀌지 않았다. 대신 `User`에서 읽을 때 `getAuthority()`(권한)와 `getUserRole()`(직책)을 구분해야 한다.
+- `user_role`에 ADMIN을 넣으면 CHECK 제약으로 실패한다.
+- 분리하기 전 ADMIN의 직책은 기록이 없어 ORGANIZER로 옮겼다. ADMIN은 유저 관리에서 본인과 다른 ADMIN의 직책을 고칠 수 있다.
+- 분리하기 전에 남은 학기 명단과 감사로그의 ADMIN은 고치지 않는다.
+- ADMIN끼리는 서로 탈퇴시킬 수 없다. 먼저 `dev_role`을 GENERAL로 돌린다.
+- 이전 코드로 롤백하면 ADMIN이 ORGANIZER로 동작한다. ADMIN이 필요하면 제약을 지우고 `user_role`에 다시 넣는다.
