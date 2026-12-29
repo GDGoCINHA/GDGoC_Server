@@ -67,6 +67,10 @@ public class SecurityConfig {
                     "/api/v1/recruit/member/memo",
                     "/api/v1/recruit/core/period",
                     "/api/v1/recruit/member/period",
+                    // 지원서 질문과 안내 문구. 지원자의 답변은 여기 없다.
+                    "/api/v1/recruit/core/form",
+                    "/api/v1/recruit/member/form",
+                    "/api/v1/recruit/guide",
                     // 로그인 없이 여는 첫 화면이 읽는다. 관리자 경로(/api/v1/admin/**)는 여기 없다.
                     "/api/v1/landing-content",
                     // 지금 학기 이름만 준다. 명단과 전환(/api/v1/admin/semesters/**)은 여기 없다.
