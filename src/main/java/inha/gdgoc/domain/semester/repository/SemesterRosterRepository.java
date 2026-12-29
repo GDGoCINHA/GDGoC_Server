@@ -16,6 +16,15 @@ public interface SemesterRosterRepository extends JpaRepository<SemesterRoster, 
 
     List<SemesterRoster> findAllBySemesterAndRoleIn(AdmissionSemester semester, Collection<UserRole> roles);
 
+    /** 한 계정의 명단. 회비만 내고 가입하지 않았다가 나중에 가입한 사람은 이메일로 찾는다. {@code email} 은 소문자다. */
+    @Query("select r from SemesterRoster r where r.userId = :userId or (r.userId is null and lower(r.email) = :email)")
+    List<SemesterRoster> findAllByAccount(@Param("userId") Long userId, @Param("email") String email);
+
+    /** 이메일(소문자)이나 학번이 같은 명단. 학번만 같은 사람은 호출한 쪽에서 이름까지 확인한다. */
+    @Query("select r from SemesterRoster r where lower(r.email) in :emails or r.studentId in :studentIds")
+    List<SemesterRoster> findAllByPeople(
+        @Param("emails") Collection<String> emails, @Param("studentIds") Collection<String> studentIds);
+
     /** 명단이 있는 학기들. */
     @Query("select distinct r.semester from SemesterRoster r")
     List<AdmissionSemester> findSemesters();

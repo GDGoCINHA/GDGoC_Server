@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import inha.gdgoc.domain.resource.enums.S3KeyType;
+import inha.gdgoc.domain.club.completion.service.ClubCompletionService;
+import inha.gdgoc.domain.semester.service.ActivitySemesterService;
 import inha.gdgoc.domain.user.dto.request.UpdateUserProfileRequest;
 import inha.gdgoc.domain.user.dto.response.UserImageResponse;
 import inha.gdgoc.domain.user.dto.response.UserProfileResponse;
@@ -35,6 +37,12 @@ class UserProfileServiceTest {
 
     @Mock
     private S3Service s3Service;
+
+    @Mock
+    private ActivitySemesterService activitySemesterService;
+
+    @Mock
+    private ClubCompletionService clubCompletionService;
 
     @Spy
     private MajorNormalizer majorNormalizer = new MajorNormalizer();

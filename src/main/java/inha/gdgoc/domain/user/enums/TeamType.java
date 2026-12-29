@@ -38,4 +38,13 @@ public enum TeamType {
             default -> throw new IllegalArgumentException("Unknown team: " + raw);
         };
     }
+
+    /** 모르는 팀이면 예외 대신 null. 예전 지원서에 저장된 값을 읽을 때 쓴다. */
+    public static TeamType fromOrNull(String raw) {
+        try {
+            return from(raw);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
 }

@@ -12,6 +12,7 @@ import inha.gdgoc.domain.club.completion.dto.request.ClubCompletionDecisionReque
 import inha.gdgoc.domain.club.completion.dto.request.ClubGoalRequest;
 import inha.gdgoc.domain.club.completion.dto.request.ClubGoalResultRequest;
 import inha.gdgoc.domain.club.completion.dto.response.ClubCompletionResponse;
+import inha.gdgoc.domain.club.completion.dto.response.CompletedClubResponse;
 import inha.gdgoc.domain.club.completion.entity.ClubCompletion;
 import inha.gdgoc.domain.club.completion.entity.ClubRestWeek;
 import inha.gdgoc.domain.club.completion.enums.ClubCompletionStatus;
@@ -19,6 +20,7 @@ import inha.gdgoc.domain.club.completion.enums.ClubGoalStatus;
 import inha.gdgoc.domain.club.completion.exception.ClubCompletionErrorCode;
 import inha.gdgoc.domain.club.completion.repository.ClubCompletionRepository;
 import inha.gdgoc.domain.club.completion.repository.ClubRestWeekRepository;
+import inha.gdgoc.domain.club.member.enums.ClubMemberStatus;
 import inha.gdgoc.domain.club.member.service.ClubMemberQueryService;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
@@ -71,6 +73,15 @@ public class ClubCompletionService {
   private final AccessGuard accessGuard;
 
   // --- 조회 ---------------------------------------------------------------
+
+  /** 이 사용자가 완주한 소모임. 지난 학기 것도 포함하며 이름과 기수만 준다. */
+  public List<CompletedClubResponse> findCompleted(Long userId) {
+    return clubCompletionRepository
+        .findAllByMember(userId, ClubCompletionStatus.COMPLETED, ClubMemberStatus.ACTIVE)
+        .stream()
+        .map(completion -> CompletedClubResponse.from(completion.getClub()))
+        .toList();
+  }
 
   public ClubCompletionResponse getCompletion(Long clubId) {
     return getCompletion(clubAccessService.getClub(clubId));

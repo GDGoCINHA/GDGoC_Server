@@ -103,7 +103,7 @@ public class RecruitCoreAdminService {
             applicant.changeRole(UserRole.CORE);
         }
         TeamType applicantTeam = applicant.getTeam();
-        TeamType applicationTeam = teamTypeOf(application.getTeam());
+        TeamType applicationTeam = TeamType.fromOrNull(application.getTeam());
         if (applicationTeam != null && (Boolean.TRUE.equals(request.overwriteTeamIfExists()) || applicantTeam == null)) {
             applicant.changeTeam(applicationTeam);
             applicantTeam = applicationTeam;
@@ -149,14 +149,6 @@ public class RecruitCoreAdminService {
         if (application.getResultStatus() == RecruitCoreResultStatus.ACCEPTED
             || application.getResultStatus() == RecruitCoreResultStatus.REJECTED) {
             throw new BusinessException(GlobalErrorCode.BAD_REQUEST, "이미 처리된 지원서입니다.");
-        }
-    }
-
-    private TeamType teamTypeOf(String team) {
-        try {
-            return TeamType.from(team);
-        } catch (IllegalArgumentException ex) {
-            return null;
         }
     }
 }

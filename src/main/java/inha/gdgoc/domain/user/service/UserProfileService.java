@@ -5,8 +5,10 @@ import static inha.gdgoc.domain.user.exception.UserErrorCode.INVALID_MAJOR;
 import static inha.gdgoc.domain.user.exception.UserErrorCode.INVALID_PHONE_NUMBER;
 import static inha.gdgoc.domain.user.exception.UserErrorCode.USER_NOT_FOUND;
 
+import inha.gdgoc.domain.club.completion.service.ClubCompletionService;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.service.S3Service;
+import inha.gdgoc.domain.semester.service.ActivitySemesterService;
 import inha.gdgoc.domain.user.dto.request.UpdateUserProfileRequest;
 import inha.gdgoc.domain.user.dto.response.UserImageResponse;
 import inha.gdgoc.domain.user.dto.response.UserProfileResponse;
@@ -37,10 +39,12 @@ public class UserProfileService {
     private final UserRepository userRepository;
     private final S3Service s3Service;
     private final MajorNormalizer majorNormalizer;
+    private final ActivitySemesterService activitySemesterService;
+    private final ClubCompletionService clubCompletionService;
 
     @Transactional(readOnly = true)
     public UserProfileResponse getMyProfile(Long userId) {
-        return UserProfileResponse.from(findUser(userId));
+        return toResponse(findUser(userId));
     }
 
     public UserProfileResponse updateMyProfile(Long userId, UpdateUserProfileRequest request) {
@@ -57,7 +61,7 @@ public class UserProfileService {
         }
 
         user.updateProfile(request.name().trim(), major, phoneNumber);
-        return UserProfileResponse.from(user);
+        return toResponse(user);
     }
 
     public UserImageResponse updateMyImage(Long userId, MultipartFile file) {
@@ -84,6 +88,15 @@ public class UserProfileService {
 
         user.updateImage(url);
         return new UserImageResponse(url);
+    }
+
+    private UserProfileResponse toResponse(User user) {
+        return UserProfileResponse.from(
+                user,
+                activitySemesterService.findAll(user),
+                clubCompletionService.findCompleted(user.getId()),
+                activitySemesterService.findReapplySemester(user).orElse(null)
+        );
     }
 
     private User findUser(Long userId) {
