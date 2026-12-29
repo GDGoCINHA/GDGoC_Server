@@ -3,7 +3,10 @@ package inha.gdgoc.domain.manito.controller;
 import inha.gdgoc.domain.manito.dto.request.ManitoSessionCreateRequest;
 import inha.gdgoc.domain.manito.dto.response.ManitoSessionResponse;
 import inha.gdgoc.domain.manito.service.ManitoAdminService;
+import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.dto.response.ApiResponse;
+import inha.gdgoc.global.security.annotation.Authorize;
+import inha.gdgoc.global.security.annotation.Condition;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,6 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/admin/manito")
 @RequiredArgsConstructor
+@Authorize(@Condition(atLeast = UserRole.CORE))
 public class ManitoAdminController {
 
     private final ManitoAdminService manitoAdminService;
