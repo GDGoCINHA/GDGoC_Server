@@ -56,14 +56,12 @@ public class RecruitCoreAdminService {
         return repository.findAll(spec, pageable);
     }
 
-    // 저장된 fileUrls 는 S3 키다(웹이 presigned 업로드 후 key 를 보낸다).
-    // 키를 그대로 내려주면 대시보드의 링크가 상대 경로가 되어 첨부 파일이 열리지 않는다.
     @Transactional(readOnly = true)
     public RecruitCoreApplicantDetailResponse getApplicationDetail(Long applicationId) {
         RecruitCoreApplication application = getApplication(applicationId);
         return RecruitCoreApplicantDetailResponse.forReviewer(
             application,
-            toPrivateFileUrls(application.getFileUrls()),
+            s3Service::getPrivateFileUrl,
             findPreviousApplications(application));
     }
 
@@ -73,15 +71,6 @@ public class RecruitCoreAdminService {
             .stream()
             .filter(other -> other.getRound() < application.getRound())
             .map(RecruitCorePreviousApplicationResponse::from)
-            .toList();
-    }
-
-    private List<String> toPrivateFileUrls(List<String> fileKeys) {
-        if (fileKeys == null || fileKeys.isEmpty()) {
-            return List.of();
-        }
-        return fileKeys.stream()
-            .map(s3Service::getPrivateFileUrl)
             .toList();
     }
 

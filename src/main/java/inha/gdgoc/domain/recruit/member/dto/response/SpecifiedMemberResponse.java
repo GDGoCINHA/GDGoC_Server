@@ -55,7 +55,7 @@ public record SpecifiedMemberResponse(
                 member.getUpdatedAt(),
                 answersResponse,
                 member.getFormAnswers() != null
-                        ? member.getFormAnswers()
+                        ? RecruitFormAnswer.withFileLinks(member.getFormAnswers(), fileUrlSigner)
                         : toFormAnswers(answersResponse.answers())
         );
     }

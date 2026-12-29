@@ -146,7 +146,7 @@ public class RecruitCoreApplicationService {
     @Transactional(readOnly = true)
     public RecruitCoreApplicantDetailResponse getApplicantDetail(Long id) {
         RecruitCoreApplication app = getApplication(id);
-        return RecruitCoreApplicantDetailResponse.from(app, toPrivateFileUrls(app.getFileUrls()));
+        return RecruitCoreApplicantDetailResponse.from(app, s3Service::getPrivateFileUrl);
     }
 
     @Transactional(readOnly = true)
@@ -197,7 +197,7 @@ public class RecruitCoreApplicationService {
             throw new ResourceException(ResourceErrorCode.INVALID_FILE_KEY);
         }
         List<RecruitFormAnswer> formAnswers = recruitDocumentService.acceptAnswers(
-            RecruitType.CORE, request.formRevision(), request.answersByQuestionId());
+            RecruitType.CORE, request.formRevision(), request.answersByQuestionId(), userId);
         String cleanPhone = request.snapshot().phone().replaceAll("[^0-9]", "");
         RecruitCoreApplication application = RecruitCoreApplication.builder()
             .user(user)
@@ -254,7 +254,7 @@ public class RecruitCoreApplicationService {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
         }
         return RecruitCoreApplicantDetailResponse.from(
-            application, toPrivateFileUrls(application.getFileUrls()), privileged);
+            application, s3Service::getPrivateFileUrl, privileged);
     }
 
     private static String textOf(List<RecruitFormAnswer> answers, String questionId) {
@@ -263,15 +263,6 @@ public class RecruitCoreApplicationService {
             .map(answer -> (String) answer.value())
             .findFirst()
             .orElse(null);
-    }
-
-    private List<String> toPrivateFileUrls(List<String> fileKeys) {
-        if (fileKeys == null || fileKeys.isEmpty()) {
-            return List.of();
-        }
-        return fileKeys.stream()
-            .map(s3Service::getPrivateFileUrl)
-            .toList();
     }
 
     private RecruitCoreApplication getApplication(Long id) {

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import inha.gdgoc.domain.recruit.common.service.RecruitPeriodOverrideReader;
 import inha.gdgoc.domain.recruit.core.config.RecruitCoreSessionResolver;
 import inha.gdgoc.domain.recruit.core.dto.RecruitCoreRoundInfo;
 import inha.gdgoc.domain.recruit.core.dto.request.RecruitCoreApplicationCreateRequest;
@@ -80,7 +81,7 @@ class RecruitCoreApplicationServiceTest {
     private S3Service s3Service;
 
     private final RecruitDocumentService recruitDocumentService =
-        new RecruitDocumentService(mock(RecruitDocumentRepository.class), new ObjectMapper());
+        new RecruitDocumentService(mock(RecruitDocumentRepository.class), new ObjectMapper(), RecruitPeriodOverrideReader.NONE);
 
     private RecruitCoreApplicationService service;
 

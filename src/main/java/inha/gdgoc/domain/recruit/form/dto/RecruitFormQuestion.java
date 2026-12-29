@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.recruit.form.dto;
 
 import inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -26,4 +27,13 @@ public record RecruitFormQuestion(
             @Size(max = 100, message = "선택지는 100자까지 쓸 수 있습니다.") String> options,
     @Min(value = 1, message = "글자 수는 1 이상이어야 합니다.")
         @Max(value = 3000, message = "글자 수는 3000 이하여야 합니다.") Integer maxLength,
-    @Min(value = 1, message = "최대 선택 수는 1 이상이어야 합니다.") Integer maxSelections) {}
+    @Min(value = 1, message = "최대 선택 수는 1 이상이어야 합니다.") Integer maxSelections,
+    /** 선택지 밖의 답을 직접 적을 수 있는지. */
+    boolean allowOther,
+    @Size(max = 20, message = "행은 20개까지 만들 수 있습니다.")
+        List<@NotBlank(message = "빈 행이 있습니다.")
+            @Size(max = 100, message = "행은 100자까지 쓸 수 있습니다.") String> rows,
+    @Valid RecruitScale scale,
+    @Valid RecruitTimeSlots timeSlots,
+    @Min(value = 1, message = "파일은 1개 이상 받아야 합니다.")
+        @Max(value = 5, message = "파일은 5개까지 받을 수 있습니다.") Integer maxFiles) {}

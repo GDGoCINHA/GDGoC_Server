@@ -3,6 +3,7 @@ package inha.gdgoc.domain.recruit.form.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
+import inha.gdgoc.domain.recruit.common.service.RecruitPeriodOverrideReader;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormQuestion;
@@ -12,6 +13,7 @@ import inha.gdgoc.domain.recruit.form.entity.RecruitDocument;
 import inha.gdgoc.domain.recruit.form.enums.RecruitDocumentKind;
 import inha.gdgoc.domain.recruit.form.exception.RecruitFormErrorCode;
 import inha.gdgoc.domain.recruit.form.repository.RecruitDocumentRepository;
+import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.global.exception.BusinessException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,13 +38,16 @@ public class RecruitDocumentService {
 
     private final RecruitDocumentRepository repository;
     private final ObjectMapper objectMapper;
+    private final RecruitPeriodOverrideReader periodReader;
     private final Map<RecruitType, RecruitFormPayload> defaultForms;
     private final RecruitGuidePayload defaultGuide;
 
     /** 기본 문서는 뜰 때 읽는다. 파일이 깨졌으면 지원 접수가 아니라 부팅에서 드러나야 한다. */
-    public RecruitDocumentService(RecruitDocumentRepository repository, ObjectMapper objectMapper) {
+    public RecruitDocumentService(
+        RecruitDocumentRepository repository, ObjectMapper objectMapper, RecruitPeriodOverrideReader periodReader) {
         this.repository = repository;
         this.objectMapper = objectMapper;
+        this.periodReader = periodReader;
         this.defaultForms = Map.of(
             RecruitType.CORE, readDefault("core-form.json", RecruitFormPayload.class),
             RecruitType.MEMBER, readDefault("member-form.json", RecruitFormPayload.class));
@@ -64,7 +69,7 @@ public class RecruitDocumentService {
     @Transactional
     public RecruitDocumentResponse<RecruitFormPayload> saveForm(
         RecruitType recruitType, int revision, RecruitFormPayload form, Long updatedBy) {
-        RecruitFormValidator.validate(form);
+        RecruitFormValidator.validate(recruitType, form);
         return write(RecruitDocumentKind.formOf(recruitType), revision, form, updatedBy);
     }
 
@@ -79,10 +84,11 @@ public class RecruitDocumentService {
      *
      * @param revision 지원자가 본 양식의 판 번호. 이 값을 보내지 않는 예전 화면이면 null
      * @param submitted 질문 id → 답변
+     * @param applicantId 지원자. 본인이 올린 파일만 첨부할 수 있다
      */
     @Transactional(readOnly = true)
     public List<RecruitFormAnswer> acceptAnswers(
-        RecruitType recruitType, Integer revision, Map<String, Object> submitted) {
+        RecruitType recruitType, Integer revision, Map<String, Object> submitted, Long applicantId) {
         RecruitDocumentResponse<RecruitFormPayload> form = getForm(recruitType);
         List<RecruitFormQuestion> questions = form.content().questions();
         boolean seenOtherForm = revision != null && revision != form.revision();
@@ -92,10 +98,16 @@ public class RecruitDocumentService {
             throw new BusinessException(RecruitFormErrorCode.FORM_CHANGED);
         }
 
+        String fileKeyPrefix = S3KeyType.recruitForm.prefixOf(applicantId);
+        // 예전 화면은 면접 일시를 고르는 칸을 그리지 못한다. 그 화면에서 낸 지원서까지 막지 않는다.
+        RecruitAnswerContext context = revision == null
+            ? RecruitAnswerContext.withoutInterview(fileKeyPrefix)
+            : RecruitAnswerContext.of(fileKeyPrefix, periodReader.findNotice(recruitType));
+
         // 답하지 않은 질문도 남긴다. 심사할 때 질문이 없었던 것과 답하지 않은 것이 구분된다.
         List<RecruitFormAnswer> answers = new ArrayList<>();
         for (RecruitFormQuestion question : questions) {
-            Object value = RecruitAnswerValidator.validate(question, submitted.get(question.id()));
+            Object value = RecruitAnswerValidator.validate(question, submitted.get(question.id()), context);
             answers.add(new RecruitFormAnswer(question.id(), question.type(), question.label(), value));
         }
         return List.copyOf(answers);

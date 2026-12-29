@@ -7,6 +7,7 @@ import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 public record RecruitCoreApplicantDetailResponse(
     Long applicationId,
@@ -27,19 +28,18 @@ public record RecruitCoreApplicantDetailResponse(
     Instant updatedAt
 ) {
 
-    // fileUrls 는 반드시 호출부에서 S3 URL 로 변환해 넘긴다.
-    // 엔티티에 저장된 값은 S3 키이므로, 그대로 내려주면 클라이언트에서 링크가 열리지 않는다.
-    public static RecruitCoreApplicantDetailResponse from(RecruitCoreApplication entity, List<String> fileUrls) {
-        return from(entity, fileUrls, true);
+    // 엔티티에는 S3 키만 있다. 그대로 내려주면 링크가 열리지 않으므로 여기서 서명 주소로 바꾼다.
+    public static RecruitCoreApplicantDetailResponse from(RecruitCoreApplication entity, UnaryOperator<String> fileUrlSigner) {
+        return from(entity, fileUrlSigner, true);
     }
 
     /** 심사하는 사람이 보는 상세. 같은 회차의 앞 차수 지원서를 함께 알려 준다. */
     public static RecruitCoreApplicantDetailResponse forReviewer(
         RecruitCoreApplication entity,
-        List<String> fileUrls,
+        UnaryOperator<String> fileUrlSigner,
         List<RecruitCorePreviousApplicationResponse> previousApplications
     ) {
-        return build(entity, fileUrls, true, previousApplications);
+        return build(entity, fileUrlSigner, true, previousApplications);
     }
 
     /**
@@ -51,10 +51,10 @@ public record RecruitCoreApplicantDetailResponse(
      */
     public static RecruitCoreApplicantDetailResponse from(
         RecruitCoreApplication entity,
-        List<String> fileUrls,
+        UnaryOperator<String> fileUrlSigner,
         boolean includeReview
     ) {
-        return build(entity, fileUrls, includeReview, List.of());
+        return build(entity, fileUrlSigner, includeReview, List.of());
     }
 
     /** 양식을 고칠 수 있기 전에 낸 지원서는 그때의 고정 질문으로 돌려준다. */
@@ -71,7 +71,7 @@ public record RecruitCoreApplicantDetailResponse(
 
     private static RecruitCoreApplicantDetailResponse build(
         RecruitCoreApplication entity,
-        List<String> fileUrls,
+        UnaryOperator<String> fileUrlSigner,
         boolean includeReview,
         List<RecruitCorePreviousApplicationResponse> previousApplications
     ) {
@@ -85,8 +85,10 @@ public record RecruitCoreApplicantDetailResponse(
             entity.getWish(),
             entity.getStrengths(),
             entity.getPledge(),
-            formAnswersOf(entity),
-            fileUrls,
+            RecruitFormAnswer.withFileLinks(formAnswersOf(entity), fileUrlSigner),
+            entity.getFileUrls() == null
+                ? List.of()
+                : entity.getFileUrls().stream().map(fileUrlSigner).toList(),
             entity.getResultStatus(),
             includeReview ? RecruitCoreApplicationReviewResponse.from(entity) : null,
             previousApplications,

@@ -88,7 +88,7 @@ public class RecruitMemberService {
                 ? objectMapper.convertValue(requestPayload, ApplicationRequest.class).getMember()
                 : buildMemberFromNumberedPayload(requestPayload);
         List<RecruitFormAnswer> formAnswers = recruitDocumentService.acceptAnswers(
-                RecruitType.MEMBER, readFormRevision(requestPayload), readFormAnswers(requestPayload));
+                RecruitType.MEMBER, readFormRevision(requestPayload), readFormAnswers(requestPayload), userId);
         Map<String, Object> answers = toFixedQuestionAnswers(formAnswers);
         putIfPresent(answers, PROOF_FILE_KEY, readProofFileKey(requestPayload));
 
