@@ -1,7 +1,10 @@
 package inha.gdgoc.domain.semester;
 
+import inha.gdgoc.domain.admin.recruit.core.service.RecruitCoreInterviewPanel;
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
+import inha.gdgoc.domain.recruit.core.entity.RecruitCoreInterviewer;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
+import inha.gdgoc.domain.recruit.core.enums.RecruitCoreVote;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.enums.EnrolledClassification;
@@ -10,8 +13,10 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -68,6 +73,18 @@ public final class SemesterFixtures {
             .fileUrls(List.of())
             .resultStatus(status)
             .build();
+    }
+
+    /** 합격 처리에 필요한 만큼 동의한 면접관. 계정과 잇지 않아 누구의 지원서에나 쓸 수 있다. */
+    public static List<RecruitCoreInterviewer> approvals(Long applicationId) {
+        return IntStream.range(0, RecruitCoreInterviewPanel.REQUIRED_APPROVALS)
+            .mapToObj(index -> {
+                RecruitCoreInterviewer interviewer =
+                    RecruitCoreInterviewer.of(applicationId, null, "면접관" + index, false);
+                interviewer.vote(RecruitCoreVote.APPROVE, "동의", Instant.now());
+                return interviewer;
+            })
+            .toList();
     }
 
     public static void signIn(Long userId, UserRole role, TeamType team) {

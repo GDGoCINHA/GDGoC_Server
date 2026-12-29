@@ -64,7 +64,7 @@ class RecruitCoreAdminAuthorizeTest {
         loginAs(role, team);
 
         assertThatThrownBy(this::list).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> controller.detail(MISSING_ID)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.detail(me(), MISSING_ID)).isInstanceOf(AccessDeniedException.class);
     }
 
     @ParameterizedTest
@@ -74,9 +74,13 @@ class RecruitCoreAdminAuthorizeTest {
 
         assertThat(catchThrowable(this::list)).isNull();
         // 없는 지원서라 조회는 실패하지만, 역할에서 막힌 것은 아니어야 한다.
-        assertThat(catchThrowable(() -> controller.detail(MISSING_ID)))
+        assertThat(catchThrowable(() -> controller.detail(me(), MISSING_ID)))
             .isNotNull()
             .isNotInstanceOf(AccessDeniedException.class);
+    }
+
+    private static CustomUserDetails me() {
+        return (CustomUserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 
     private void list() {
