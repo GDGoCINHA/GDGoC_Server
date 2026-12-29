@@ -21,9 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 이번 학기 운영진이 누구인지 알려 준다. 지금 역할로 정하므로 언제 어떻게 운영진이 되었는지와 상관없다.
+ * 이번 학기 운영진이 누구인지 알려 준다. 지금 직책으로 정하므로 언제 어떻게 운영진이 되었는지와 상관없다.
  *
- * <p>ADMIN 은 시스템 관리 계정이라 뺀다. 다음 학기 운영진에 미리 합격해 CORE 가 된 부원도 뺀다 — 이번 학기에는
+ * <p>ADMIN 여부는 보지 않는다. 다음 학기 운영진에 미리 합격해 CORE 가 된 부원은 뺀다 — 이번 학기에는
  * 아직 운영진이 아니다.
  */
 @Service

@@ -21,6 +21,7 @@ import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.exception.RecruitMemberErrorCode;
 import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
+import inha.gdgoc.domain.semester.SemesterFixtures;
 import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest;
 import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest.Staff;
 import inha.gdgoc.domain.semester.entity.Semester;
@@ -124,13 +125,18 @@ class StaffMemberTest {
     }
 
     @Test
-    void ORGANIZER_는_포함하고_부원과_ADMIN_은_뺀다() {
+    void ORGANIZER_는_포함하고_부원은_빼며_ADMIN_은_직책으로_정한다() {
         save("0001", UserRole.ORGANIZER, null);
-        save("0002", UserRole.ADMIN, null);
+        userRepository.save(SemesterFixtures.admin("0002", UserRole.GUEST, null));
+        userRepository.save(SemesterFixtures.admin("0005", UserRole.LEAD, TeamType.TECH));
         save("0003", UserRole.MEMBER, null);
         save("0004", UserRole.GUEST, null);
 
-        assertThat(staff()).extracting(StaffMemberResponse::name).containsExactly("사용자0001");
+        assertThat(staff())
+            .extracting(StaffMemberResponse::name, StaffMemberResponse::role, StaffMemberResponse::admin)
+            .containsExactly(
+                tuple("사용자0001", UserRole.ORGANIZER, false),
+                tuple("사용자0005", UserRole.LEAD, true));
     }
 
     @Test

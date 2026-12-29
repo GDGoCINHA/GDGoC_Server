@@ -217,7 +217,7 @@ class ActivitySemesterServiceTest {
     }
 
     private void club(ClubTerm term, User member, String name, ClubCompletionStatus status, boolean left) {
-        User leader = save("9" + name.hashCode() % 1000, UserRole.ADMIN, null);
+        User leader = save("9" + name.hashCode() % 1000, UserRole.ORGANIZER, null);
         Club club = clubRepository.save(Club.create(
             term, leader, name, ClubCategory.ETC, "요약", null, null, null, null, null, null, null));
         ClubMember row = ClubMember.founder(club, member, Instant.now());

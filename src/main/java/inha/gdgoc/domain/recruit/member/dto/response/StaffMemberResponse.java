@@ -19,6 +19,7 @@ public record StaffMemberResponse(
     String studentId,
     AdmissionSemester semester,
     UserRole role,
+    boolean admin,
     TeamType team,
     boolean autoAssigned,
     boolean isPayed
@@ -34,6 +35,7 @@ public record StaffMemberResponse(
             user.getStudentId(),
             semester,
             user.getUserRole(),
+            user.isAdmin(),
             user.getTeam(),
             staff.autoAssigned(),
             isPayed);

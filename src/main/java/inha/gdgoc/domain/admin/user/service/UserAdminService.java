@@ -69,7 +69,6 @@ public class UserAdminService {
                         " WHEN u.userRole = 'CORE'      THEN 2 " +
                         " WHEN u.userRole = 'LEAD'      THEN 3 " +
                         " WHEN u.userRole = 'ORGANIZER' THEN 4 " +
-                        " WHEN u.userRole = 'ADMIN'     THEN 5 " +
                         " ELSE -1 END)";
 
         for (Sort.Order o : original) {
@@ -99,6 +98,12 @@ public class UserAdminService {
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), composed);
     }
 
+    /**
+     * 직책과 팀을 바꾼다. ADMIN 여부는 여기서 바뀌지 않는다.
+     *
+     * <p>ADMIN 은 본인과 다른 ADMIN 의 직책도 바꾼다. 직책을 바꿔도 ADMIN 의 권한은 그대로라 권한이 오르내리지 않는다.
+     * 그 밖에는 자기보다 권한이 낮은 사람만 바꾼다.
+     */
     @Transactional
     public void updateRoleAndTeam(CustomUserDetails editor, Long targetUserId, UpdateUserRoleTeamRequest req) {
         Long editorUserId = editor.getUserId();
@@ -113,13 +118,14 @@ public class UserAdminService {
             }
         } else {
             User editorUser = getEditor(editor);
-            editorRole = editorUser.getUserRole();
+            editorRole = editorUser.getAuthority();
             editorTeam = editorUser.getTeam();
         }
 
         User target = getTarget(targetUserId);
 
-        if (editorUserId != null && Objects.equals(editorUserId, target.getId())) {
+        boolean editorIsAdmin = editorRole == UserRole.ADMIN;
+        if (!editorIsAdmin && Objects.equals(editorUserId, target.getId())) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "자기 자신의 정보는 수정할 수 없습니다.");
         }
         UserRole targetCurrentRole = target.getUserRole();
@@ -129,7 +135,7 @@ public class UserAdminService {
 
         TeamType newTeam = isTeamAssignableRole(newRole) ? requestedTeam : null;
 
-        if (!(editorRole.rank() > targetCurrentRole.rank())) {
+        if (!editorIsAdmin && !(editorRole.rank() > target.getAuthority().rank())) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "동급/상위 사용자의 정보는 변경할 수 없습니다.");
         }
         if (!(editorRole.rank() > newRole.rank())) {
@@ -137,12 +143,7 @@ public class UserAdminService {
         }
 
         switch (editorRole) {
-            case ADMIN -> {
-            }
-            case ORGANIZER -> {
-                if (targetCurrentRole == UserRole.ADMIN) {
-                    throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "ADMIN 사용자는 수정할 수 없습니다.");
-                }
+            case ADMIN, ORGANIZER -> {
             }
             case LEAD, CORE -> validateLeadAndCorePolicy(editorRole, editorTeam, target, req, targetCurrentRole, newRole);
             default -> throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
@@ -158,22 +159,20 @@ public class UserAdminService {
 
         User target = getTarget(targetUserId);
 
-        if (Objects.equals(me.getUserId(), targetUserId)) {
+        if (!me.isAdmin() && Objects.equals(me.getUserId(), targetUserId)) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "자기 자신의 역할은 변경할 수 없습니다.");
         }
 
-        UserRole current = target.getUserRole();
-
         boolean isHrCore = (meRole == UserRole.CORE) && (meTeam == TeamType.HR);
         if (isHrCore) {
-            if (current == UserRole.GUEST && newRole == UserRole.MEMBER) {
+            if (target.getAuthority() == UserRole.GUEST && newRole == UserRole.MEMBER) {
                 targetChange(target, UserRole.MEMBER, null);
                 return;
             }
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "HR-CORE는 GUEST→MEMBER 변경만 가능");
         }
 
-        boolean higherThanCurrent = meRole.rank() > current.rank();
+        boolean higherThanCurrent = me.isAdmin() || meRole.rank() > target.getAuthority().rank();
         boolean higherThanNew = meRole.rank() > newRole.rank();
         if (!higherThanCurrent || !higherThanNew) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "요청한 역할 변경 권한이 없습니다.");
@@ -196,7 +195,7 @@ public class UserAdminService {
         // 관리자 로그인 계정은 users 에 행이 없어 userId 가 null 이다.
         if (me.getUserId() != null) {
             User editor = getEditor(me);
-            editorRole = editor.getUserRole();
+            editorRole = editor.getAuthority();
             editorTeam = editor.getTeam();
         }
         User target = getTarget(targetUserId);
@@ -208,7 +207,7 @@ public class UserAdminService {
         if (!accessGuard.check(editorRole, editorTeam, WITHDRAW_CONDITIONS)) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "HR팀 운영진과 LEAD 이상만 탈퇴 처리할 수 있습니다.");
         }
-        if (!(editorRole.rank() > target.getUserRole().rank())) {
+        if (!(editorRole.rank() > target.getAuthority().rank())) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "동급/상급 사용자는 탈퇴 처리할 수 없습니다.");
         }
 

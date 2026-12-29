@@ -52,7 +52,7 @@ final class SemesterTransitionPlan {
         this.designated = designated;
     }
 
-    /** ORGANIZER·ADMIN 은 그대로 둔다. 나머지는 지정한 운영진과 합격자를 빼고 모두 GUEST 가 된다. */
+    /** 직책만 바꾼다. ORGANIZER 는 그대로 두고, 나머지는 지정한 운영진과 합격자를 빼고 모두 GUEST 가 된다. */
     Assignment after(User user) {
         if (UserRole.hasAtLeast(user.getUserRole(), UserRole.ORGANIZER)) {
             return new Assignment(user.getUserRole(), user.getTeam());

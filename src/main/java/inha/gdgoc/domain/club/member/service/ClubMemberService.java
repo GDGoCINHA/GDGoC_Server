@@ -186,7 +186,7 @@ public class ClubMemberService {
     if (users.size() != ids.size()) {
       throw new BusinessException(ClubErrorCode.USER_NOT_FOUND);
     }
-    if (users.stream().anyMatch(u -> !UserRole.hasAtLeast(u.getUserRole(), UserRole.MEMBER))) {
+    if (users.stream().anyMatch(u -> !UserRole.hasAtLeast(u.getAuthority(), UserRole.MEMBER))) {
       throw new BusinessException(ClubErrorCode.TARGET_NOT_MEMBER_ROLE);
     }
     Map<Long, ClubMember> live = findLive(clubId, ids);

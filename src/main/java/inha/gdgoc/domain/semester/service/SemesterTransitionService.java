@@ -164,7 +164,7 @@ public class SemesterTransitionService {
     }
 
     /**
-     * 없거나 탈퇴한 사용자, 중복 지정, ORGANIZER·ADMIN 지정, CORE·LEAD 가 아닌 역할은 거절한다. 조용히 빼면 운영진 없이
+     * 없거나 탈퇴한 사용자, 중복 지정, ORGANIZER 지정, CORE·LEAD 가 아닌 역할은 거절한다. 조용히 빼면 운영진 없이
      * 전환된다.
      */
     private static Map<Long, Assignment> designatedStaff(
