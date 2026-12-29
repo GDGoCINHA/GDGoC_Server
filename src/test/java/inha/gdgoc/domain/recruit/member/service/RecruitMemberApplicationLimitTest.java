@@ -16,6 +16,7 @@ import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.domain.resource.service.S3Service;
+import inha.gdgoc.domain.semester.exception.SemesterErrorCode;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
@@ -127,9 +128,10 @@ class RecruitMemberApplicationLimitTest {
             .doesNotContain(key);
     }
 
+    @SuppressWarnings("unchecked")
     private void applyWithProof(User account, String proofFile) {
         Map<String, Object> payload = new HashMap<>(payload("12200001", "01000000001", "hong@inha.edu"));
-        Map<String, Object> answers = new HashMap<>();
+        Map<String, Object> answers = new HashMap<>((Map<String, Object>) payload.get("answers"));
         answers.put("proofFileUrl", proofFile);
         payload.put("answers", answers);
         recruitMemberService.addRecruitMember(payload, null, account.getId());
@@ -345,15 +347,17 @@ class RecruitMemberApplicationLimitTest {
         assertThat(roleOf(account)).isEqualTo(UserRole.CORE);
     }
 
-    // 지난 학기 지원서의 입금 체크로 이번 학기 권한이 움직이면 안 된다.
+    // 지난 학기 명단은 보존한 기록이다. 입금 체크도, 그에 따른 이번 학기 권한도 바뀌면 안 된다.
     @Test
-    void 지난_학기_지원서의_입금_체크는_역할을_바꾸지_않는다() {
+    void 지난_학기_지원서의_입금_체크는_거절되고_역할도_바뀌지_않는다() {
         RecruitMember application = recruitMemberRepository.save(
             member("12200001", "01000000001", "hong@inha.edu", PAST_SEMESTER));
         User account = userRepository.save(user("hong@inha.edu"));
 
-        recruitMemberService.updatePayment(application.getId(), true);
+        assertThatThrownBy(() -> recruitMemberService.updatePayment(application.getId(), true))
+            .hasFieldOrPropertyWithValue("errorCode", SemesterErrorCode.SEMESTER_CLOSED);
 
+        assertThat(application.getIsPayed()).isFalse();
         assertThat(roleOf(account)).isEqualTo(UserRole.GUEST);
     }
 
@@ -390,8 +394,8 @@ class RecruitMemberApplicationLimitTest {
         member.put("isPayed", false);
 
         Map<String, Object> answers = new HashMap<>();
-        answers.put("gdgInterest", List.of("BackEnd"));
-        answers.put("gdgWish", List.of("스터디"));
+        answers.put("gdgInterest", List.of("Backend"));
+        answers.put("gdgWish", List.of("공부 메이트 & 스터디"));
         answers.put("gdgFeedback", "없습니다");
 
         Map<String, Object> payload = new HashMap<>();

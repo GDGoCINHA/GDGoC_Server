@@ -31,7 +31,7 @@ public class ClubPostService {
   @Transactional
   public Long create(Long clubId, Long userId, ClubPostRequest req) {
     clubAccessService.requireActiveMember(clubId, userId);
-    Club club = clubAccessService.getClub(clubId);
+    Club club = clubAccessService.getEditableClub(clubId);
     ClubPost post =
         ClubPost.create(
             club,
@@ -44,6 +44,7 @@ public class ClubPostService {
 
   @Transactional
   public void update(Long clubId, Long postId, Long userId, ClubPostRequest req) {
+    clubAccessService.getEditableClub(clubId);
     ClubPost post = findInClub(clubId, postId);
     if (!post.isWrittenBy(userId)) {
       throw new BusinessException(ClubPostErrorCode.POST_EDIT_FORBIDDEN);
@@ -53,6 +54,7 @@ public class ClubPostService {
 
   @Transactional
   public void delete(Long clubId, Long postId, Long userId, boolean staff) {
+    clubAccessService.getEditableClub(clubId);
     ClubPost post = findInClub(clubId, postId);
     if (!post.isWrittenBy(userId) && !staff && !clubAccessService.isLeader(clubId, userId)) {
       throw new BusinessException(ClubPostErrorCode.POST_DELETE_FORBIDDEN);

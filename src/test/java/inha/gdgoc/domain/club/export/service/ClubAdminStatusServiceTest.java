@@ -98,10 +98,10 @@ class ClubAdminStatusServiceTest {
   void defaultsToLatestTerm() {
     ClubTerm latest = ClubTerm.create("2026-2", new BigDecimal("0.50"));
     ReflectionTestUtils.setField(latest, "id", TERM_ID);
-    given(clubTermRepository.findTopByOrderByIdDesc()).willReturn(Optional.of(latest));
+    given(clubTermRepository.findTopByClosedAtIsNullOrderByIdDesc()).willReturn(Optional.of(latest));
     assertThat(service.findRows(null, null)).hasSize(2);
 
-    given(clubTermRepository.findTopByOrderByIdDesc()).willReturn(Optional.empty());
+    given(clubTermRepository.findTopByClosedAtIsNullOrderByIdDesc()).willReturn(Optional.empty());
     assertThat(service.findRows(null, null)).isEmpty();
   }
 }

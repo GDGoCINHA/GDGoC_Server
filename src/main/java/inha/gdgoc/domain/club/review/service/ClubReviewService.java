@@ -55,14 +55,19 @@ public class ClubReviewService {
 
   @Transactional
   public void approve(Long activityId, Long reviewerId) {
-    clubActivityQueryService.getForUpdate(activityId).approve(reviewerId, Instant.now());
+    getReviewable(activityId).approve(reviewerId, Instant.now());
   }
 
   @Transactional
   public void requestRevision(Long activityId, Long reviewerId, String reason) {
-    clubActivityQueryService
-        .getForUpdate(activityId)
+    getReviewable(activityId)
         .requestRevision(reviewerId, reason.strip(), Instant.now());
+  }
+
+  private ClubActivity getReviewable(Long activityId) {
+    ClubActivity activity = clubActivityQueryService.getForUpdate(activityId);
+    activity.getClub().getTerm().requireOpen();
+    return activity;
   }
 
   private static ClubReviewItemResponse toItem(

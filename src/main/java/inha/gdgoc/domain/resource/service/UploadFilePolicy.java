@@ -77,7 +77,7 @@ final class UploadFilePolicy {
             case study, club, clubActivity, clubPost -> IMAGES;
             case recruitMember -> PROOF;
             case recruitCore -> APPLICATION;
-            case boardEvent, boardNotice, boardFree, clubGoal -> MIME_TYPES.keySet();
+            case recruitForm, boardEvent, boardNotice, boardFree, clubGoal -> MIME_TYPES.keySet();
         };
     }
 

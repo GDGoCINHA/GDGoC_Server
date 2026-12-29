@@ -1,6 +1,8 @@
 package inha.gdgoc.domain.recruit.member.entity;
 
+import com.vladmihalcea.hibernate.type.json.JsonType;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.enums.EnrolledClassification;
 import inha.gdgoc.domain.recruit.member.enums.Gender;
@@ -24,6 +26,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Type;
 
 /**
  * 부원 지원서.
@@ -90,9 +93,18 @@ public class RecruitMember extends BaseEntity {
     @Column(name = "admission_semester", nullable = false, length = 10)
     private AdmissionSemester admissionSemester;
 
+    /** 제출 당시의 질문과 답변. 양식을 고칠 수 있기 전에 낸 지원서에는 없고, 그때는 answers 를 읽는다. */
+    @Type(JsonType.class)
+    @Column(name = "form_answers", columnDefinition = "jsonb")
+    private List<RecruitFormAnswer> formAnswers;
+
     @Builder.Default
     @OneToMany(mappedBy = "recruitMember", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Answer> answers = new ArrayList<>();
+
+    public void recordFormAnswers(List<RecruitFormAnswer> formAnswers) {
+        this.formAnswers = formAnswers;
+    }
 
     public void markPaid() {
         this.isPayed = Boolean.TRUE;

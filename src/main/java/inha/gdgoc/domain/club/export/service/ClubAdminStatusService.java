@@ -40,7 +40,7 @@ public class ClubAdminStatusService {
     Optional<Long> resolved =
         termId != null
             ? Optional.of(termId)
-            : clubTermRepository.findTopByOrderByIdDesc().map(ClubTerm::getId);
+            : clubTermRepository.findTopByClosedAtIsNullOrderByIdDesc().map(ClubTerm::getId);
     if (resolved.isEmpty()) {
       return List.of();
     }

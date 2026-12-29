@@ -2,15 +2,19 @@ package inha.gdgoc.domain.recruit.member.repository;
 
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface RecruitMemberRepository
         extends JpaRepository<RecruitMember, Long>, JpaSpecificationExecutor<RecruitMember> {
 
     /**
-     * 중복 판정은 전부 <b>학기 단위</b>다. 코어의 {@code findByUserIdAndSession} 과 같은 역할이다.
+     * 중복 판정은 전부 <b>학기 단위</b>다. 코어의 {@code findAllByUserIdAndSessionOrderByRoundDescIdDesc} 과 같은 역할이다.
      *
      * <p>전에는 세 검사 모두 전역이라 지난 학기 지원자가 이번 학기에 다시 낼 수 없었다.
      * 화면은 「중복된 학번입니다」로 막았고, 그걸 넘겨도 DB 의 전역 UNIQUE 가 500 을 냈다.
@@ -23,8 +27,14 @@ public interface RecruitMemberRepository
 
     boolean existsByEmailIgnoreCaseAndAdmissionSemester(String email, AdmissionSemester admissionSemester);
 
-    /** 부원 지원 알림(메모) 신청에서 쓴다. 그쪽은 학기 개념 없이 「이미 지원한 사람인가」만 본다. */
-    boolean existsByPhoneNumber(String phoneNumber);
+    List<RecruitMember> findAllByAdmissionSemesterAndIsPayedTrueOrderById(AdmissionSemester admissionSemester);
+
+    List<RecruitMember> findAllByEmailIgnoreCaseAndIsPayedTrue(String email);
+
+    /** 이메일(소문자)이나 학번이 같은 납부 지원서. 학번만 같은 사람은 호출한 쪽에서 이름까지 확인한다. */
+    @Query("select r from RecruitMember r where r.isPayed = true and (lower(r.email) in :emails or r.studentId in :studentIds)")
+    List<RecruitMember> findAllPaidByPeople(
+            @Param("emails") Collection<String> emails, @Param("studentIds") Collection<String> studentIds);
 
     /**
      * 마이페이지에서 본인의 <b>이번 학기</b> 지원서를 찾을 때 쓴다.

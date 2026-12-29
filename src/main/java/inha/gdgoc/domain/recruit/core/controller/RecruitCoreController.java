@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -80,6 +81,15 @@ public class RecruitCoreController {
     ) {
         RecruitCoreMyApplicationResponse response = service.getMyApplication(me.getUserId());
         return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "이번 회차에 낸 모든 차수의 지원서 조회", security = {@SecurityRequirement(name = "BearerAuth")})
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/applications/me/all")
+    public ResponseEntity<List<RecruitCoreMyApplicationResponse>> myApplications(
+        @AuthenticationPrincipal CustomUserDetails me
+    ) {
+        return ResponseEntity.ok(service.getMyApplications(me.getUserId()));
     }
 
     @Operation(

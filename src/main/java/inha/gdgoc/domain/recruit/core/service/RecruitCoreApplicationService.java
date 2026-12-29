@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.recruit.core.service;
 
 import inha.gdgoc.domain.recruit.core.config.RecruitCoreSessionResolver;
+import inha.gdgoc.domain.recruit.core.dto.RecruitCoreRoundInfo;
 import inha.gdgoc.domain.recruit.core.dto.request.RecruitCoreApplicationCreateRequest;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicantDetailResponse;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicationCreateResponse;
@@ -19,24 +20,30 @@ import inha.gdgoc.domain.recruit.core.exception.RecruitCoreApplicationNotFoundEx
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreClosedException;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreNotOpenException;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
+import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
+import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.exception.ResourceErrorCode;
 import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
 import inha.gdgoc.global.util.MajorNormalizer;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,11 +51,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RecruitCoreApplicationService {
 
+    private static final String UNIQUE_ROUND_INDEX = "ux_core_recruit_applications_user_session_round";
+
     private final RecruitCoreApplicationRepository repository;
     private final UserRepository userRepository;
     private final RecruitCoreSessionResolver recruitCoreSessionResolver;
     private final MajorNormalizer majorNormalizer;
     private final S3Service s3Service;
+    private final RecruitDocumentService recruitDocumentService;
     private final Instant configuredOpenAt;
     private final Instant configuredCloseAt;
     private final Clock clock;
@@ -71,11 +81,12 @@ public class RecruitCoreApplicationService {
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
         S3Service s3Service,
+        RecruitDocumentService recruitDocumentService,
         @Value("${app.recruit.core.open-at}") String openAt,
         @Value("${app.recruit.core.close-at}") String closeAt,
         RecruitPeriodOverrideReader overrideReader
     ) {
-        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service,
+        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service, recruitDocumentService,
             OffsetDateTime.parse(openAt).toInstant(),
             OffsetDateTime.parse(closeAt).toInstant(),
             Clock.system(ZoneId.of("Asia/Seoul")),
@@ -89,11 +100,12 @@ public class RecruitCoreApplicationService {
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
         S3Service s3Service,
+        RecruitDocumentService recruitDocumentService,
         Instant openAt,
         Instant closeAt,
         Clock clock
     ) {
-        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service,
+        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service, recruitDocumentService,
             openAt, closeAt, clock, RecruitPeriodOverrideReader.NONE);
     }
 
@@ -103,6 +115,7 @@ public class RecruitCoreApplicationService {
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
         S3Service s3Service,
+        RecruitDocumentService recruitDocumentService,
         Instant openAt,
         Instant closeAt,
         Clock clock,
@@ -118,6 +131,7 @@ public class RecruitCoreApplicationService {
         this.recruitCoreSessionResolver = recruitCoreSessionResolver;
         this.majorNormalizer = majorNormalizer;
         this.s3Service = s3Service;
+        this.recruitDocumentService = recruitDocumentService;
         this.configuredOpenAt = openAt;
         this.configuredCloseAt = closeAt;
         this.clock = clock;
@@ -134,14 +148,15 @@ public class RecruitCoreApplicationService {
     @Transactional(readOnly = true)
     public RecruitCoreApplicantDetailResponse getApplicantDetail(Long id) {
         RecruitCoreApplication app = getApplication(id);
-        return RecruitCoreApplicantDetailResponse.from(app, toPrivateFileUrls(app.getFileUrls()));
+        return RecruitCoreApplicantDetailResponse.from(app, s3Service::getPrivateFileUrl);
     }
 
     @Transactional(readOnly = true)
     public RecruitCoreEligibilityResponse checkEligibility(Long userId) {
         validateRecruitmentOpen();
-        String session = recruitCoreSessionResolver.currentSession();
-        return repository.findByUserIdAndSession(userId, session)
+        RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
+        String session = current.session();
+        return findBlockingApplication(userId, current)
             .map(app -> RecruitCoreEligibilityResponse.ineligible(session, "ALREADY_APPLIED", app.getId()))
             .orElseGet(() -> RecruitCoreEligibilityResponse.eligible(session));
     }
@@ -149,10 +164,10 @@ public class RecruitCoreApplicationService {
     @Transactional(readOnly = true)
     public RecruitCorePrefillResponse prefill(Long userId) {
         validateRecruitmentOpen();
-        String session = recruitCoreSessionResolver.currentSession();
-        repository.findByUserIdAndSession(userId, session)
+        RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
+        findBlockingApplication(userId, current)
             .ifPresent(existing -> {
-                throw new RecruitCoreAlreadyAppliedException(session, existing.getId());
+                throw new RecruitCoreAlreadyAppliedException(current.session(), existing.getId());
             });
 
         User user = getUser(userId);
@@ -165,11 +180,12 @@ public class RecruitCoreApplicationService {
             userId, request.snapshot().studentId(), request.snapshot().name(), request.team());
 
         validateRecruitmentOpen();
-        String session = recruitCoreSessionResolver.currentSession();
-        repository.findByUserIdAndSession(userId, session)
+        RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
+        String session = current.session();
+        findBlockingApplication(userId, current)
             .ifPresent(existing -> {
-                log.warn("[recruit-core] 지원 거절(중복) - userId={}, session={}, existingApplicationId={}",
-                    userId, session, existing.getId());
+                log.warn("[recruit-core] 지원 거절(중복) - userId={}, session={}, round={}, existingApplicationId={}",
+                    userId, session, current.round(), existing.getId());
                 throw new RecruitCoreAlreadyAppliedException(session, existing.getId());
             });
 
@@ -182,36 +198,58 @@ public class RecruitCoreApplicationService {
         if (!fileUrls.stream().allMatch(key -> key.startsWith(ownPrefix))) {
             throw new ResourceException(ResourceErrorCode.INVALID_FILE_KEY);
         }
+        List<RecruitFormAnswer> commonAnswers = recruitDocumentService.acceptAnswers(
+            RecruitType.CORE, request.formRevision(), request.answersByQuestionId(), userId);
+        List<RecruitFormAnswer> teamAnswers = acceptTeamAnswers(userId, request);
         String cleanPhone = request.snapshot().phone().replaceAll("[^0-9]", "");
         RecruitCoreApplication application = RecruitCoreApplication.builder()
             .user(user)
             .session(session)
+            .round(current.round())
             .name(request.snapshot().name())
             .studentId(request.snapshot().studentId())
             .phone(cleanPhone)
             .major(majorNormalizer.normalize(request.snapshot().major()))
             .email(request.snapshot().email())
             .team(request.team())
-            .motivation(request.motivation())
-            .wish(request.wish())
-            .strengths(request.strengths())
-            .pledge(request.pledge())
+            .formAnswers(Stream.concat(commonAnswers.stream(), teamAnswers.stream()).toList())
+            // 아래 네 칸은 배포를 되돌려도 답변이 보이도록 함께 채운다. 화면은 formAnswers 를 읽는다.
+            .motivation(textOf(commonAnswers, "motivation"))
+            .wish(textOf(commonAnswers, "wish"))
+            .strengths(textOf(commonAnswers, "strengths"))
+            .pledge(textOf(commonAnswers, "pledge"))
             .fileUrls(fileUrls)
             .resultStatus(RecruitCoreResultStatus.SUBMITTED)
             .build();
 
-        RecruitCoreApplication saved = repository.save(application);
-        log.info("[recruit-core] 지원 완료 - applicationId={}, userId={}, session={}, studentId={}, name={}, team={}",
-            saved.getId(), userId, session, saved.getStudentId(), saved.getName(), saved.getTeam());
+        RecruitCoreApplication saved = saveNew(application);
+        log.info("[recruit-core] 지원 완료 - applicationId={}, userId={}, session={}, round={}, studentId={}, name={}, team={}",
+            saved.getId(), userId, session, saved.getRound(), saved.getStudentId(), saved.getName(), saved.getTeam());
         return RecruitCoreApplicationCreateResponse.from(saved);
+    }
+
+    private List<RecruitFormAnswer> acceptTeamAnswers(Long userId, RecruitCoreApplicationCreateRequest request) {
+        TeamType team = TeamType.fromOrNull(request.team());
+        return team == null
+            ? List.of()
+            : recruitDocumentService.acceptTeamAnswers(
+                team, request.teamFormRevision(), request.teamAnswersByQuestionId(), userId);
     }
 
     @Transactional(readOnly = true)
     public RecruitCoreMyApplicationResponse getMyApplication(Long userId) {
-        String session = recruitCoreSessionResolver.currentSession();
-        RecruitCoreApplication application = repository.findByUserIdAndSession(userId, session)
+        return getMyApplications(userId).stream()
+            .findFirst()
             .orElseThrow(RecruitCoreApplicationNotFoundException::new);
-        return RecruitCoreMyApplicationResponse.from(application);
+    }
+
+    /** 이번 회차에 낸 모든 차수의 지원서. 최신 차수가 먼저 오고, 없으면 빈 목록이다. */
+    @Transactional(readOnly = true)
+    public List<RecruitCoreMyApplicationResponse> getMyApplications(Long userId) {
+        String session = recruitCoreSessionResolver.current().session();
+        return repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(userId, session).stream()
+            .map(RecruitCoreMyApplicationResponse::from)
+            .toList();
     }
 
     @Transactional(readOnly = true)
@@ -222,26 +260,47 @@ public class RecruitCoreApplicationService {
     ) {
         RecruitCoreApplication application = repository.findById(applicationId)
             .orElseThrow(RecruitCoreApplicationNotFoundException::new);
-        boolean privileged = UserRole.hasAtLeast(viewerRole, UserRole.LEAD);
-        if (!privileged && !application.isOwnedBy(viewerId)) {
+        boolean owner = application.isOwnedBy(viewerId);
+        // LEAD 이상이라도 본인 지원서의 심사 메모는 볼 수 없다.
+        boolean privileged = !owner && UserRole.hasAtLeast(viewerRole, UserRole.LEAD);
+        if (!privileged && !owner) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
         }
         return RecruitCoreApplicantDetailResponse.from(
-            application, toPrivateFileUrls(application.getFileUrls()), privileged);
+            application, s3Service::getPrivateFileUrl, privileged);
     }
 
-    private List<String> toPrivateFileUrls(List<String> fileKeys) {
-        if (fileKeys == null || fileKeys.isEmpty()) {
-            return List.of();
-        }
-        return fileKeys.stream()
-            .map(s3Service::getPrivateFileUrl)
-            .toList();
+    private static String textOf(List<RecruitFormAnswer> answers, String questionId) {
+        return answers.stream()
+            .filter(answer -> answer.questionId().equals(questionId) && answer.value() instanceof String)
+            .map(answer -> (String) answer.value())
+            .findFirst()
+            .orElse(null);
     }
 
     private RecruitCoreApplication getApplication(Long id) {
         return repository.findById(id)
             .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    /** 지금 차수의 지원을 막는 지원서. 앞 차수 불합격 지원서는 막지 않으며, 보존을 위해 수정하지도 않는다. */
+    private Optional<RecruitCoreApplication> findBlockingApplication(Long userId, RecruitCoreRoundInfo current) {
+        return repository.findAllByUserIdAndSessionOrderByRoundDescIdDesc(userId, current.session()).stream()
+            .filter(application -> application.blocksApplyingTo(current.round()))
+            .findFirst();
+    }
+
+    /** 거의 동시에 두 번 제출하면 앞의 중복 검사를 둘 다 지난다. 그때는 유니크 인덱스가 막는다. */
+    private RecruitCoreApplication saveNew(RecruitCoreApplication application) {
+        try {
+            return repository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException ex) {
+            String cause = ex.getMostSpecificCause().getMessage();
+            if (cause != null && cause.contains(UNIQUE_ROUND_INDEX)) {
+                throw new RecruitCoreAlreadyAppliedException(application.getSession(), null);
+            }
+            throw ex;
+        }
     }
 
     private User getUser(Long userId) {
@@ -269,8 +328,10 @@ public class RecruitCoreApplicationService {
     @Transactional(readOnly = true)
     public RecruitCorePeriodResponse getPeriod() {
         RecruitWindow window = window();
+        RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
         return new RecruitCorePeriodResponse(
-            recruitCoreSessionResolver.currentSession(),
+            current.session(),
+            current.round(),
             window.openAt(),
             window.closeAt(),
             getPeriodStatus(),

@@ -10,6 +10,7 @@ import java.time.Instant;
  */
 public record RecruitCorePeriodResponse(
     String session,
+    int round,
     Instant openAt,
     Instant closeAt,
     RecruitCorePeriodStatus status,

@@ -4,7 +4,7 @@ import inha.gdgoc.domain.auth.service.MailService;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.notification.entity.RecruitMemberMemoNotification;
 import inha.gdgoc.domain.recruit.member.notification.repository.RecruitMemberMemoNotificationRepository;
-import inha.gdgoc.global.util.SemesterCalculator;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -26,6 +26,7 @@ public class RecruitMemberMemoNotificationService {
                 FROM recruit_member_memo
                 WHERE privacy_agreement = true
                   AND freshman_memo_agreement = true
+                  AND semester = ?
                 GROUP BY LOWER(email)
             ) t
             """;
@@ -37,13 +38,14 @@ public class RecruitMemberMemoNotificationService {
             FROM recruit_member_memo
             WHERE privacy_agreement = true
               AND freshman_memo_agreement = true
+              AND semester = ?
             GROUP BY LOWER(email)
             ON CONFLICT (semester, email) DO NOTHING
             """;
 
     private final RecruitMemberMemoNotificationRepository notificationRepository;
     private final MailService mailService;
-    private final SemesterCalculator semesterCalculator;
+    private final CurrentSemesterService currentSemesterService;
     private final JdbcTemplate jdbcTemplate;
     private final int maxAttempts;
     private final int batchSize;
@@ -53,7 +55,7 @@ public class RecruitMemberMemoNotificationService {
     public RecruitMemberMemoNotificationService(
             RecruitMemberMemoNotificationRepository notificationRepository,
             MailService mailService,
-            SemesterCalculator semesterCalculator,
+            CurrentSemesterService currentSemesterService,
             JdbcTemplate jdbcTemplate,
             @Value("${app.recruit.member.memo.notification.max-attempts:3}") int maxAttempts,
             @Value("${app.recruit.member.memo.notification.batch-size:100}") int batchSize,
@@ -62,7 +64,7 @@ public class RecruitMemberMemoNotificationService {
     ) {
         this.notificationRepository = notificationRepository;
         this.mailService = mailService;
-        this.semesterCalculator = semesterCalculator;
+        this.currentSemesterService = currentSemesterService;
         this.jdbcTemplate = jdbcTemplate;
         this.maxAttempts = maxAttempts;
         this.batchSize = batchSize;
@@ -75,16 +77,16 @@ public class RecruitMemberMemoNotificationService {
             String subject,
             String body
     ) {
-        AdmissionSemester currentSemester = semesterCalculator.currentSemester();
+        AdmissionSemester currentSemester = currentSemesterService.current();
         String semester = currentSemester.name();
         String trimmedSubject = subject.trim();
         String trimmedBody = body.trim();
 
         int distinctTargetCount = Optional.ofNullable(
-                jdbcTemplate.queryForObject(DISTINCT_TARGET_COUNT_SQL, Integer.class)
+                jdbcTemplate.queryForObject(DISTINCT_TARGET_COUNT_SQL, Integer.class, semester)
         ).orElse(0);
 
-        int enqueuedCount = jdbcTemplate.update(ENQUEUE_SQL, semester, trimmedSubject, trimmedBody);
+        int enqueuedCount = jdbcTemplate.update(ENQUEUE_SQL, semester, trimmedSubject, trimmedBody, semester);
         int alreadyProcessedCount = Math.max(distinctTargetCount - enqueuedCount, 0);
 
         log.info(
@@ -105,7 +107,7 @@ public class RecruitMemberMemoNotificationService {
 
     @Transactional(readOnly = true)
     public RecruitMemberMemoNotificationTemplateInfo getTemplateInfoForCurrentSemester() {
-        String semester = semesterCalculator.currentSemester().name();
+        String semester = currentSemesterService.current().name();
         Optional<RecruitMemberMemoNotification> latest = notificationRepository.findTopBySemesterOrderByCreatedAtDesc(
                 semester
         );
@@ -121,7 +123,7 @@ public class RecruitMemberMemoNotificationService {
 
     @Transactional
     public RecruitMemberMemoNotificationRetryResult retryFailedForCurrentSemester() {
-        String semester = semesterCalculator.currentSemester().name();
+        String semester = currentSemesterService.current().name();
         int retriedCount = notificationRepository.retryFailedBySemester(semester, Instant.now());
         return new RecruitMemberMemoNotificationRetryResult(semester, retriedCount);
     }

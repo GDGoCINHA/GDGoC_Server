@@ -1,0 +1,60 @@
+{
+  "introNotes": [
+    "예상 소요 시간: 약 10~15분"
+  ],
+  "questions": [
+    {
+      "id": "motivation",
+      "type": "LONG_TEXT",
+      "label": "지원 동기",
+      "required": true,
+      "maxLength": 500
+    },
+    {
+      "id": "wish",
+      "type": "LONG_TEXT",
+      "label": "희망 역할 및 수행하고 싶은 업무",
+      "required": true,
+      "maxLength": 500
+    },
+    {
+      "id": "strengths",
+      "type": "LONG_TEXT",
+      "label": "본인의 강점",
+      "required": true,
+      "maxLength": 500,
+      "helpText": "예시: 리더십/꼼꼼함/성실함, 자격증, 스킬, 툴, 수상/대외활동/인턴 등"
+    },
+    {
+      "id": "pledge",
+      "type": "LONG_TEXT",
+      "label": "각오",
+      "required": true,
+      "maxLength": 100
+    },
+    {
+      "id": "interviewTimes",
+      "type": "INTERVIEW_TIME",
+      "label": "면접 가능 일시",
+      "required": true,
+      "helpText": "가능한 시간을 모두 골라 주세요. 고른 시간을 바탕으로 면접 일정을 정합니다.",
+      "timeSlots": {
+        "start": "10:00",
+        "end": "22:00",
+        "minutes": 30
+      }
+    }
+  ],
+  "attachmentNote": null,
+  "privacy": [
+    {
+      "category": "운영진 모집",
+      "purposes": [
+        "선발 전형 진행 및 결과 안내",
+        "선발 후 명부 관리 및 권한 부여"
+      ],
+      "fields": "이름, 학번, 이메일, 주전공, 휴대전화번호",
+      "retention": "임기 종료 시까지 (미선발 시 5일 이내 파기)"
+    }
+  ]
+}

@@ -17,6 +17,9 @@ import inha.gdgoc.domain.recruit.member.dto.response.CheckEmailResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.CheckPhoneNumberResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.CheckStudentIdResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
+import inha.gdgoc.domain.recruit.common.enums.RecruitType;
+import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
+import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.recruit.member.entity.Answer;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
@@ -31,7 +34,11 @@ import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
-import inha.gdgoc.global.util.SemesterCalculator;
+import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryResponse;
+import inha.gdgoc.domain.semester.dto.response.CurrentSemesterResponse;
+import inha.gdgoc.domain.semester.exception.SemesterErrorCode;
+import inha.gdgoc.domain.semester.service.ActivitySemesterService;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.global.util.MajorNormalizer;
 import java.util.HashMap;
 import java.util.List;
@@ -52,15 +59,20 @@ import org.springframework.web.multipart.MultipartFile;
 public class RecruitMemberService {
     private static final long MAX_PROOF_FILE_SIZE = 10 * 1024 * 1024;
     private static final String INHA_EMAIL_DOMAIN = "@inha.edu";
+    private static final String PROOF_FILE_KEY = "proofFileUrl";
+    /** 양식이 고정이던 때의 질문. 예전 화면은 이 이름으로 답을 보내고, answer 표에도 이 질문만 담긴다. */
+    private static final List<String> FIXED_QUESTION_IDS = List.of("gdgInterest", "gdgWish", "gdgFeedback");
 
     private final RecruitMemberRepository recruitMemberRepository;
     private final RecruitMemberMemoRepository recruitMemberMemoRepository;
     private final UserRepository userRepository;
     private final AnswerRepository answerRepository;
     private final ObjectMapper objectMapper;
-    private final SemesterCalculator semesterCalculator;
+    private final CurrentSemesterService currentSemesterService;
+    private final ActivitySemesterService activitySemesterService;
     private final S3Service s3Service;
     private final MajorNormalizer majorNormalizer;
+    private final RecruitDocumentService recruitDocumentService;
 
     /**
      * 지원을 접수한다.
@@ -72,17 +84,13 @@ public class RecruitMemberService {
     public void addRecruitMember(Map<String, Object> requestPayload, MultipartFile file, Long userId) {
         User applicant = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
-        RecruitMemberRequest memberRequest;
-        Map<String, Object> answers;
-
-        if (requestPayload.containsKey("member")) {
-            ApplicationRequest applicationRequest = objectMapper.convertValue(requestPayload, ApplicationRequest.class);
-            memberRequest = applicationRequest.getMember();
-            answers = normalizeAnswers(applicationRequest.getAnswers());
-        } else {
-            memberRequest = buildMemberFromNumberedPayload(requestPayload);
-            answers = buildAnswersFromNumberedPayload(requestPayload);
-        }
+        RecruitMemberRequest memberRequest = requestPayload.containsKey("member")
+                ? objectMapper.convertValue(requestPayload, ApplicationRequest.class).getMember()
+                : buildMemberFromNumberedPayload(requestPayload);
+        List<RecruitFormAnswer> formAnswers = recruitDocumentService.acceptAnswers(
+                RecruitType.MEMBER, readFormRevision(requestPayload), readFormAnswers(requestPayload), userId);
+        Map<String, Object> answers = toFixedQuestionAnswers(formAnswers);
+        putIfPresent(answers, PROOF_FILE_KEY, readProofFileKey(requestPayload));
 
         memberRequest = memberRequest.withIdentity(
                 applicant.getName(),
@@ -103,15 +111,16 @@ public class RecruitMemberService {
                         memberRequest.getStudentId(), memberRequest.getName(), ex.toString());
                 throw ex;
             }
-            answers.put("proofFileUrl", key);
+            answers.put(PROOF_FILE_KEY, key);
         }
         validateProofFileKey(answers, userId);
 
-        AdmissionSemester semester = semesterCalculator.currentSemester();
+        AdmissionSemester semester = currentSemesterService.current();
         validateInhaEmail(memberRequest);
         validateNotAppliedThisSemester(memberRequest, semester);
 
         RecruitMember member = memberRequest.toEntity(semester, majorNormalizer);
+        member.recordFormAnswers(formAnswers);
         recruitMemberRepository.save(member);
 
         List<Answer> answerEntities = answers.entrySet().stream()
@@ -172,24 +181,28 @@ public class RecruitMemberService {
         return new PresignedUploadResponse(presignedUpload.key(), presignedUpload.uploadUrl());
     }
 
+    /** 모집 알림 신청. 중복은 같은 학기 모집 안에서만 본다 — 지난 학기 부원도 다음 모집 알림을 받을 수 있다. */
     @Transactional
     public void addRecruitMemberMemo(RecruitMemberMemoRequest recruitMemberMemoRequest) {
         String cleanPhone = normalizePhoneNumber(recruitMemberMemoRequest.getPhoneNumber());
-        boolean alreadyApplied = recruitMemberRepository.existsByPhoneNumber(cleanPhone);
-        boolean alreadyMemoRequested = recruitMemberMemoRepository.existsByPhoneNumber(cleanPhone);
+        AdmissionSemester semester = currentSemesterService.upcomingRecruitment();
+        boolean alreadyApplied =
+                recruitMemberRepository.existsByPhoneNumberAndAdmissionSemester(cleanPhone, semester);
+        boolean alreadyMemoRequested =
+                recruitMemberMemoRepository.existsByPhoneNumberAndSemester(cleanPhone, semester);
 
         if (alreadyApplied || alreadyMemoRequested) {
             throw new RecruitMemberException(RECRUIT_MEMBER_ALREADY_APPLIED);
         }
 
-        recruitMemberMemoRepository.save(recruitMemberMemoRequest.toEntity());
+        recruitMemberMemoRepository.save(recruitMemberMemoRequest.toEntity(semester));
     }
 
     // 중복 확인 3종은 전부 이번 학기만 본다. 전역으로 보면 지난 학기 지원자가
     // 「중복입니다」에 걸려 이번 학기 지원을 시작조차 못 한다.
     public CheckStudentIdResponse isRegisteredStudentId(String studentId) {
         boolean exists = recruitMemberRepository.existsByStudentIdAndAdmissionSemester(
-                studentId, semesterCalculator.currentSemester());
+                studentId, currentSemesterService.current());
 
         return new CheckStudentIdResponse(exists);
     }
@@ -197,21 +210,25 @@ public class RecruitMemberService {
     public CheckPhoneNumberResponse isRegisteredPhoneNumber(String phoneNumber) {
         String cleanPhone = normalizePhoneNumber(phoneNumber);
         boolean exists = recruitMemberRepository.existsByPhoneNumberAndAdmissionSemester(
-                cleanPhone, semesterCalculator.currentSemester());
+                cleanPhone, currentSemesterService.current());
 
         return new CheckPhoneNumberResponse(exists);
     }
 
     public CheckEmailResponse isRegisteredEmail(String email) {
         boolean exists = recruitMemberRepository.existsByEmailIgnoreCaseAndAdmissionSemester(
-                email.trim(), semesterCalculator.currentSemester());
+                email.trim(), currentSemesterService.current());
 
         return new CheckEmailResponse(exists);
     }
 
-    public SpecifiedMemberResponse findSpecifiedMember(Long id) {
+    /** @param canViewArchived 지난 학기 지원서까지 볼 수 있는 사람인가 (LEAD 이상 또는 HR팀) */
+    public SpecifiedMemberResponse findSpecifiedMember(Long id, boolean canViewArchived) {
         RecruitMember member = recruitMemberRepository.findById(id)
                 .orElseThrow(() -> new RecruitMemberException(RECRUIT_MEMBER_NOT_FOUND));
+        if (!canViewArchived && currentSemesterService.isClosed(member.getAdmissionSemester())) {
+            throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
+        }
 
         return toSpecifiedMemberResponse(member);
     }
@@ -226,7 +243,7 @@ public class RecruitMemberService {
     public SpecifiedMemberResponse findMyApplication(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
-        AdmissionSemester semester = semesterCalculator.currentSemester();
+        AdmissionSemester semester = currentSemesterService.current();
         RecruitMember member = recruitMemberRepository
                 .findByEmailIgnoreCaseAndAdmissionSemester(user.getEmail().trim(), semester)
                 .or(() -> findByAccountStudentId(user, semester))
@@ -324,8 +341,12 @@ public class RecruitMemberService {
 
     @Transactional
     public void updatePayment(Long memberId, boolean isPayed) {
+        AdmissionSemester current = currentSemesterService.lockCurrent();
         RecruitMember m = recruitMemberRepository.findById(memberId)
                 .orElseThrow(() -> new RecruitMemberException(RECRUIT_MEMBER_NOT_FOUND));
+        if (m.getAdmissionSemester().isBefore(current)) {
+            throw new BusinessException(SemesterErrorCode.SEMESTER_CLOSED);
+        }
 
         if (Boolean.TRUE.equals(m.getIsPayed()) == isPayed) return;
 
@@ -345,14 +366,8 @@ public class RecruitMemberService {
      * <p><b>올릴 때는 GUEST 만, 내릴 때는 MEMBER 만</b> 건드린다. CORE 이상은 회비와 무관하게 임명된
      * 자리라, 잘못 누른 체크 한 번으로 운영진이 GUEST 로 떨어지면 안 된다. GUEST·MEMBER 는 팀을 갖지
      * 않으므로(isTeamAssignableRole 은 CORE·LEAD 만) 팀은 건드릴 것이 없다.
-     *
-     * <p>지난 학기 지원서의 입금 체크로 이번 학기 권한이 움직여서는 안 되므로 학기를 먼저 본다.
      */
     private void syncRoleWithPayment(RecruitMember application, boolean isPayed) {
-        if (application.getAdmissionSemester() != semesterCalculator.currentSemester()) {
-            return;
-        }
-
         String email = application.getEmail();
         if (email == null || email.isBlank()) {
             return;
@@ -396,6 +411,26 @@ public class RecruitMemberService {
         return recruitMemberRepository.findAll(spec, pageable);
     }
 
+    /**
+     * 목록 화면용 조회. 지난 학기 지원자의 전화번호는 {@code canViewArchived} 인 사람에게만 준다.
+     */
+    @Transactional(readOnly = true)
+    public Page<RecruitMemberSummaryResponse> searchSummaries(
+            String name,
+            AdmissionSemester admissionSemester,
+            Pageable pageable,
+            boolean canViewArchived
+    ) {
+        AdmissionSemester current = currentSemesterService.current();
+        Page<RecruitMember> members = searchMembers(name, admissionSemester, pageable);
+        Map<Long, List<CurrentSemesterResponse>> previousSemesters =
+                activitySemesterService.findPrevious(members.getContent());
+        return members.map(member -> RecruitMemberSummaryResponse.from(
+                member,
+                canViewArchived || !member.getAdmissionSemester().isBefore(current),
+                previousSemesters.get(member.getId())));
+    }
+
     private String normalizePhoneNumber(String phoneNumber) {
         return phoneNumber.replaceAll("[^0-9]", "");
     }
@@ -422,15 +457,35 @@ public class RecruitMemberService {
         return objectMapper.convertValue(member, RecruitMemberRequest.class);
     }
 
-    private Map<String, Object> buildAnswersFromNumberedPayload(Map<String, Object> payload) {
-        Map<String, Object> step6 = asMap(payload.get("6"));
+    /** 지원자가 본 양식의 판 번호. 예전 화면은 보내지 않는다. */
+    private Integer readFormRevision(Map<String, Object> payload) {
+        return payload.get("formRevision") instanceof Number revision ? revision.intValue() : null;
+    }
 
+    /** 질문 id 로 찾는 답변. 예전 화면은 고정 질문 세 개를 6단계에 담아 보낸다. */
+    private Map<String, Object> readFormAnswers(Map<String, Object> payload) {
         Map<String, Object> answers = new HashMap<>();
-        putIfPresent(answers, "gdgInterest", step6.get("gdgInterest"));
-        putIfPresent(answers, "gdgWish", step6.get("gdgWish"));
-        putIfPresent(answers, "gdgFeedback", step6.get("gdgFeedback"));
-        putIfPresent(answers, "proofFileUrl", step6.get("proofFileUrl"));
+        if (payload.containsKey("answers")) {
+            answers.putAll(asMap(payload.get("answers")));
+            answers.remove(PROOF_FILE_KEY);
+            return answers;
+        }
+        Map<String, Object> step6 = asMap(payload.get("6"));
+        FIXED_QUESTION_IDS.forEach(id -> putIfPresent(answers, id, step6.get(id)));
+        return answers;
+    }
 
+    private Object readProofFileKey(Map<String, Object> payload) {
+        Object fromAnswers = asMap(payload.get("answers")).get(PROOF_FILE_KEY);
+        return fromAnswers != null ? fromAnswers : asMap(payload.get("6")).get(PROOF_FILE_KEY);
+    }
+
+    /** 배포를 되돌려도 답변이 보이도록 고정 질문은 예전 표에도 함께 남긴다. 화면은 formAnswers 를 읽는다. */
+    private Map<String, Object> toFixedQuestionAnswers(List<RecruitFormAnswer> formAnswers) {
+        Map<String, Object> answers = new HashMap<>();
+        formAnswers.stream()
+                .filter(answer -> FIXED_QUESTION_IDS.contains(answer.questionId()))
+                .forEach(answer -> putIfPresent(answers, answer.questionId(), answer.value()));
         return answers;
     }
 
@@ -448,21 +503,9 @@ public class RecruitMemberService {
         }
     }
 
-    private Map<String, Object> normalizeAnswers(Map<String, Object> rawAnswers) {
-        Map<String, Object> answers = new HashMap<>();
-        if (rawAnswers == null) {
-            return answers;
-        }
-        putIfPresent(answers, "gdgInterest", rawAnswers.get("gdgInterest"));
-        putIfPresent(answers, "gdgWish", rawAnswers.get("gdgWish"));
-        putIfPresent(answers, "gdgFeedback", rawAnswers.get("gdgFeedback"));
-        putIfPresent(answers, "proofFileUrl", rawAnswers.get("proofFileUrl"));
-        return answers;
-    }
-
     /** 저장하는 값은 URL 이 아니라 S3 키다. 응답에서 서명해 주므로 본인이 올린 키만 받는다. */
     private void validateProofFileKey(Map<String, Object> answers, Long userId) {
-        Object proofFile = answers.get("proofFileUrl");
+        Object proofFile = answers.get(PROOF_FILE_KEY);
         if (proofFile == null || (proofFile instanceof String blank && blank.isBlank())) {
             return;
         }

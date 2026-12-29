@@ -64,7 +64,7 @@ public class ClubDeleteService {
 
   @Transactional
   public void deleteByStaff(Long clubId) {
-    clubAccessService.getClub(clubId);
+    clubAccessService.getEditableClub(clubId);
     delete(clubId);
   }
 

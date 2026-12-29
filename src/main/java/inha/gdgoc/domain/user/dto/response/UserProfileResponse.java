@@ -1,8 +1,12 @@
 package inha.gdgoc.domain.user.dto.response;
 
+import inha.gdgoc.domain.club.completion.dto.response.CompletedClubResponse;
+import inha.gdgoc.domain.semester.dto.response.ActivitySemesterResponse;
+import inha.gdgoc.domain.semester.dto.response.CurrentSemesterResponse;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
+import java.util.List;
 
 public record UserProfileResponse(
         Long id,
@@ -14,10 +18,20 @@ public record UserProfileResponse(
         UserRole userRole,
         TeamType team,
         User.MembershipStatus membershipStatus,
-        String image
+        String image,
+        // 최신 학기가 먼저 온다. 지난 학기는 그때의 역할과 팀이다.
+        List<ActivitySemesterResponse> activitySemesters,
+        List<CompletedClubResponse> completedClubs,
+        // 지난 학기 부원이 이번 학기에 아직 지원하지 않았으면 이번 학기, 아니면 null.
+        CurrentSemesterResponse reapplySemester
 ) {
 
-    public static UserProfileResponse from(User user) {
+    public static UserProfileResponse from(
+            User user,
+            List<ActivitySemesterResponse> activitySemesters,
+            List<CompletedClubResponse> completedClubs,
+            CurrentSemesterResponse reapplySemester
+    ) {
         return new UserProfileResponse(
                 user.getId(),
                 user.getName(),
@@ -28,7 +42,10 @@ public record UserProfileResponse(
                 user.getUserRole(),
                 user.getTeam(),
                 user.getMembershipStatus(),
-                user.getImage()
+                user.getImage(),
+                activitySemesters,
+                completedClubs,
+                reapplySemester
         );
     }
 }

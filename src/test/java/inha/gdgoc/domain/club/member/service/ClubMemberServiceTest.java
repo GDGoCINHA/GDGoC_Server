@@ -88,14 +88,14 @@ class ClubMemberServiceTest {
   @DisplayName("모집 마감이면 신청할 수 없다")
   void cannotApplyWhenClosed() {
     ReflectionTestUtils.setField(club, "recruitStatus", ClubRecruitStatus.CLOSED);
-    given(clubAccessService.getClub(CLUB_ID)).willReturn(club);
+    given(clubAccessService.getEditableClub(CLUB_ID)).willReturn(club);
     assertError(() -> service.apply(CLUB_ID, USER_ID, null), ClubErrorCode.NOT_RECRUITING);
   }
 
   @Test
   @DisplayName("신청 중이거나 참여 중이면 다시 신청할 수 없다")
   void cannotApplyTwice() {
-    given(clubAccessService.getClub(CLUB_ID)).willReturn(club);
+    given(clubAccessService.getEditableClub(CLUB_ID)).willReturn(club);
     given(clubMemberRepository.existsByClubIdAndUserIdAndStatusIn(any(), any(), anyCollection()))
         .willReturn(true);
     assertError(() -> service.apply(CLUB_ID, USER_ID, null), ClubErrorCode.ALREADY_APPLIED);
@@ -105,7 +105,7 @@ class ClubMemberServiceTest {
   @Test
   @DisplayName("리더는 넘기기 전에 탈퇴할 수 없다")
   void leaderCannotLeave() {
-    given(clubAccessService.getClub(CLUB_ID)).willReturn(club);
+    given(clubAccessService.getEditableClub(CLUB_ID)).willReturn(club);
     given(clubMemberRepository.findFirstByClubIdAndUserIdAndStatusIn(any(), any(), anyCollection()))
         .willReturn(Optional.of(member(1L, leader, true)));
     assertError(() -> service.leave(CLUB_ID, LEADER_ID), ClubErrorCode.LEADER_CANNOT_LEAVE);
@@ -115,7 +115,7 @@ class ClubMemberServiceTest {
   @DisplayName("신청 중에 나가면 취소로 남는다 — leftAt 이 찍히지 않는다")
   void pendingLeaveIsCancel() {
     ClubMember pending = member(2L, user(USER_ID), false);
-    given(clubAccessService.getClub(CLUB_ID)).willReturn(club);
+    given(clubAccessService.getEditableClub(CLUB_ID)).willReturn(club);
     given(clubMemberRepository.findFirstByClubIdAndUserIdAndStatusIn(any(), any(), anyCollection()))
         .willReturn(Optional.of(pending));
     service.leave(CLUB_ID, USER_ID);

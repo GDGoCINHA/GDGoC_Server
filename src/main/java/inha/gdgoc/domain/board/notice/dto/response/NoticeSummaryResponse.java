@@ -1,5 +1,6 @@
 package inha.gdgoc.domain.board.notice.dto.response;
 
+import inha.gdgoc.domain.board.common.dto.WrittenSemesterResponse;
 import inha.gdgoc.domain.board.notice.enums.NoticeCategory;
 import java.time.Instant;
 
@@ -11,4 +12,5 @@ public record NoticeSummaryResponse(
     String authorName,
     int viewCount,
     boolean isPublished,
+    WrittenSemesterResponse semester,
     Instant createdAt) {}

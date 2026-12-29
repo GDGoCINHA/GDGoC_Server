@@ -1,6 +1,8 @@
 package inha.gdgoc.domain.board.free.dto.response;
 
+import inha.gdgoc.domain.board.common.dto.WrittenSemesterResponse;
 import inha.gdgoc.domain.board.free.entity.FreeBoardComment;
+import inha.gdgoc.domain.semester.service.SemesterTimeline;
 import java.time.Instant;
 import java.util.List;
 
@@ -17,12 +19,16 @@ public record FreeBoardCommentResponse(
     Long authorId,
     String authorName,
     boolean deleted,
+    WrittenSemesterResponse semester,
     Instant createdAt,
     Instant updatedAt,
     List<FreeBoardCommentResponse> replies) {
 
   public static FreeBoardCommentResponse of(
-      FreeBoardComment comment, List<FreeBoardCommentResponse> replies) {
+      FreeBoardComment comment, List<FreeBoardCommentResponse> replies, SemesterTimeline timeline) {
+
+    WrittenSemesterResponse semester =
+        WrittenSemesterResponse.of(timeline, comment.getCreatedAt());
 
     if (comment.isDeleted()) {
       return new FreeBoardCommentResponse(
@@ -32,6 +38,7 @@ public record FreeBoardCommentResponse(
           null,
           null,
           true,
+          semester,
           comment.getCreatedAt(),
           comment.getUpdatedAt(),
           replies);
@@ -44,6 +51,7 @@ public record FreeBoardCommentResponse(
         comment.getAuthorId(),
         comment.getAuthorName(),
         false,
+        semester,
         comment.getCreatedAt(),
         comment.getUpdatedAt(),
         replies);

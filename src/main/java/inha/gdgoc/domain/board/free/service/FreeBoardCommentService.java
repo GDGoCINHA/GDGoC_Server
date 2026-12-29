@@ -7,6 +7,8 @@ import inha.gdgoc.domain.board.free.entity.FreeBoard;
 import inha.gdgoc.domain.board.free.entity.FreeBoardComment;
 import inha.gdgoc.domain.board.free.repository.FreeBoardCommentJpaRepository;
 import inha.gdgoc.domain.board.free.repository.FreeBoardRepository;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
+import inha.gdgoc.domain.semester.service.SemesterTimeline;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
@@ -28,6 +30,7 @@ public class FreeBoardCommentService {
   private final FreeBoardCommentJpaRepository commentRepository;
   private final FreeBoardRepository freeBoardRepository;
   private final UserRepository userRepository;
+  private final CurrentSemesterService currentSemesterService;
 
   /**
    * 글 하나의 댓글을 트리로 준다. 페이지네이션은 없다 — 자유게시판 한 글의 댓글이 한 화면에 다 들어가지 않을 만큼
@@ -53,18 +56,19 @@ public class FreeBoardCommentService {
       }
     }
 
+    SemesterTimeline timeline = currentSemesterService.timeline();
     List<FreeBoardCommentResponse> result = new ArrayList<>();
     for (FreeBoardComment root : roots) {
       List<FreeBoardCommentResponse> replies =
           childrenByParent.getOrDefault(root.getId(), List.of()).stream()
               .filter(reply -> !reply.isDeleted())
-              .map(reply -> FreeBoardCommentResponse.of(reply, List.of()))
+              .map(reply -> FreeBoardCommentResponse.of(reply, List.of(), timeline))
               .toList();
 
       // 지워졌는데 남은 대댓글도 없으면 보여줄 것이 없다.
       if (root.isDeleted() && replies.isEmpty()) continue;
 
-      result.add(FreeBoardCommentResponse.of(root, replies));
+      result.add(FreeBoardCommentResponse.of(root, replies, timeline));
     }
     return result;
   }
@@ -128,7 +132,7 @@ public class FreeBoardCommentService {
     return parent;
   }
 
-  /** 글과 같은 규칙이다. 작성자 본인이거나 ORGANIZER 이상이어야 한다. */
+  /** 글과 같은 규칙이다. 작성자 본인이거나 ORGANIZER 이상이어야 한다. 컨트롤러는 역할을 거르지 않는다. */
   private void requireAuthorOrOrganizer(
       FreeBoardComment comment, Long userId, UserRole userRole) {
     if (UserRole.hasAtLeast(userRole, UserRole.ORGANIZER)) return;

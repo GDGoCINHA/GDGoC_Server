@@ -1,5 +1,6 @@
 package inha.gdgoc.domain.admin.recruit.core.service;
 
+import static inha.gdgoc.domain.semester.SemesterFixtures.approvals;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,7 +14,10 @@ import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicantDetailRes
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
+import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.resource.service.S3Service;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -21,9 +25,9 @@ import inha.gdgoc.global.exception.BusinessException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -40,8 +44,20 @@ class RecruitCoreAdminServiceTest {
     @Mock
     private S3Service s3Service;
 
-    @InjectMocks
+    @Mock
+    private CurrentSemesterService currentSemesterService;
+
+    @Mock
+    private RecruitCoreInterviewerRepository interviewerRepository;
+
     private RecruitCoreAdminService adminService;
+
+    @BeforeEach
+    void setUp() {
+        adminService = new RecruitCoreAdminService(
+            repository, s3Service, new RecruitCoreReviewAccess(repository, currentSemesterService),
+            interviewerRepository);
+    }
 
     // 관리자 상세 조회가 S3 키를 그대로 내려주면 대시보드의 <a href> 가 상대 경로가 되어
     // 첨부 파일이 열리지 않는다. 본인 조회(RecruitCoreApplicationService) 는 변환하는데
@@ -54,7 +70,7 @@ class RecruitCoreAdminServiceTest {
         when(repository.findById(300L)).thenReturn(Optional.of(application));
         when(s3Service.getPrivateFileUrl(key)).thenReturn(url);
 
-        RecruitCoreApplicantDetailResponse response = adminService.getApplicationDetail(300L);
+        RecruitCoreApplicantDetailResponse response = adminService.getApplicationDetail(300L, 9L);
 
         assertThat(response.fileUrls()).containsExactly(url);
     }
@@ -67,6 +83,7 @@ class RecruitCoreAdminServiceTest {
 
         Page<RecruitCoreApplication> result = adminService.searchApplications(
             "2026-1",
+            1,
             RecruitCoreResultStatus.SUBMITTED,
             TeamType.TECH,
             PageRequest.of(0, 20)
@@ -80,7 +97,10 @@ class RecruitCoreAdminServiceTest {
     void accept_setsReviewerInfoAndUpdatesUser() {
         User user = createUser(5L);
         RecruitCoreApplication application = createApplication(100L, user);
-        when(repository.findById(100L)).thenReturn(Optional.of(application));
+        application.passDocument(9L, "서류 통과", Instant.now());
+        when(interviewerRepository.findAllByApplicationIdOrderById(100L)).thenReturn(approvals(100L));
+        when(repository.findByIdForUpdate(100L)).thenReturn(Optional.of(application));
+        when(currentSemesterService.lockCurrent()).thenReturn(AdmissionSemester.Y26_1);
 
         RecruitCoreApplicationDecisionResponse response = adminService.accept(
             100L,
@@ -100,7 +120,8 @@ class RecruitCoreAdminServiceTest {
     void reject_setsRejectedStatus() {
         User user = createUser(5L);
         RecruitCoreApplication application = createApplication(200L, user);
-        when(repository.findById(200L)).thenReturn(Optional.of(application));
+        when(repository.findByIdForUpdate(200L)).thenReturn(Optional.of(application));
+        when(currentSemesterService.lockCurrent()).thenReturn(AdmissionSemester.Y26_1);
 
         RecruitCoreApplicationDecisionResponse response = adminService.reject(
             200L,
@@ -118,7 +139,8 @@ class RecruitCoreAdminServiceTest {
         User user = createUser(1L);
         RecruitCoreApplication application = createApplication(1L, user);
         application.accept(3L, "이미 처리", Instant.now());
-        when(repository.findById(1L)).thenReturn(Optional.of(application));
+        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(application));
+        when(currentSemesterService.lockCurrent()).thenReturn(AdmissionSemester.Y26_1);
 
         assertThatThrownBy(() -> adminService.accept(
             1L,

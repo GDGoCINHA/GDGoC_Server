@@ -80,6 +80,7 @@ public class NoticeBoardController {
         ApiResponse.ok(NOTICE_CREATED, noticeBoardService.createNotice(req, me.getUserId())));
   }
 
+  /** 자유게시판과 달리 작성자라도 지금 운영진이 아니면 고치거나 지울 수 없다. 공지는 공식 안내이기 때문이다. */
   @Authorize(@Condition(atLeast = UserRole.CORE))
   @PatchMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> updateNotice(

@@ -20,7 +20,7 @@ public interface ClubReviewQueryRepository extends Repository<ClubActivity, Long
   /** 오래 기다린 것부터. {@code clubId} 가 null 이면 전체 팀. */
   @Query(
       "select a from ClubActivity a join fetch a.club c join fetch c.term "
-          + "where a.status = :status and (:clubId is null or c.id = :clubId) "
+          + "where a.status = :status and ((:clubId is null and c.term.closedAt is null) or c.id = :clubId) "
           + "order by a.submittedAt asc, a.id asc")
   List<ClubActivity> findForReview(
       @Param("status") ClubActivityStatus status, @Param("clubId") Long clubId);
