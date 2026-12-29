@@ -1,22 +1,26 @@
 package inha.gdgoc.domain.recruit.form.service;
 
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.file;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.form;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.text;
 import static inha.gdgoc.domain.semester.SemesterFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.when;
 
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
 import inha.gdgoc.domain.recruit.common.service.RecruitPeriodService;
-import inha.gdgoc.domain.recruit.core.dto.request.RecruitCoreApplicationCreateRequest;
 import inha.gdgoc.domain.recruit.core.dto.request.RecruitCoreApplicationCreateRequest.RecruitCoreApplicationSnapshotRequest;
+import inha.gdgoc.domain.recruit.core.dto.request.RecruitCoreApplicationCreateRequest;
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.core.service.RecruitCoreApplicationService;
+import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
+import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -100,8 +104,9 @@ class RecruitFormSubmissionTest {
             snapshot(), "TECH", "동기", "역할", "강점", "각오", List.of(), null, null)).applicationId();
         reload();
 
+        // 마지막은 예전 화면에 없던 「면접 가능 일시」다.
         assertThat(coreAnswers(id)).extracting(RecruitFormAnswer::value)
-            .containsExactly("동기", "역할", "강점", "각오");
+            .containsExactly("동기", "역할", "강점", "각오", null);
     }
 
     @Test
@@ -132,6 +137,22 @@ class RecruitFormSubmissionTest {
                 assertThat(answer.label()).isEqualTo("하고 싶은 말");
                 assertThat(answer.value()).isEqualTo("안녕하세요");
             });
+    }
+
+    // 저장된 키가 그대로 나가면 파일이 열리지 않고, 서명 주소를 저장하면 곧 만료된다.
+    @Test
+    void 파일_답변은_키로_저장하고_볼_때_서명한_주소로_준다() {
+        documentService.saveForm(RecruitType.CORE, 0, form(file("file", 1)), null);
+        String key = S3KeyType.recruitForm.prefixOf(applicant.getId())
+            + "123e4567-e89b-12d3-a456-426614174000-포트폴리오.pdf";
+        when(s3Service.getPrivateFileUrl(key)).thenReturn("https://signed");
+        Long id = submitCore(1, Map.of("file", List.of(key)));
+        reload();
+
+        assertThat(coreRepository.findById(id).orElseThrow().getFormAnswers())
+            .extracting(RecruitFormAnswer::value).containsExactly(List.of(key));
+        assertThat(coreAnswers(id)).extracting(RecruitFormAnswer::value)
+            .containsExactly(List.of(new RecruitAnswerFile("포트폴리오.pdf", "https://signed")));
     }
 
     @Test

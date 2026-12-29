@@ -1,20 +1,30 @@
 package inha.gdgoc.domain.recruit.form.service;
 
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.choice;
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.file;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.form;
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.grid;
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.interview;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.plain;
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.scale;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.text;
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.withOther;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import inha.gdgoc.domain.recruit.common.dto.RecruitScheduleNotice;
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
+import inha.gdgoc.domain.recruit.common.service.RecruitPeriodService;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormQuestion;
 import inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType;
 import inha.gdgoc.domain.recruit.form.exception.RecruitFormErrorCode;
+import inha.gdgoc.domain.resource.enums.S3KeyType;
+import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.global.exception.BusinessException;
 import jakarta.validation.Validator;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,11 +41,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class RecruitDocumentServiceTest {
 
+    private static final Long APPLICANT = 1L;
+
     @Autowired
     private RecruitDocumentService service;
 
     @Autowired
     private Validator validator;
+
+    @Autowired
+    private RecruitPeriodService periodService;
 
     // 기본 문서가 검증을 통과하지 못하면 운영진이 한 글자도 고치지 않고 저장해도 거절된다.
     @Test
@@ -83,7 +98,7 @@ class RecruitDocumentServiceTest {
     void 답변은_질문과_함께_순서대로_보존한다() {
         saveEveryType();
 
-        assertThat(service.acceptAnswers(RecruitType.CORE, 1, validAnswers()))
+        assertThat(service.acceptAnswers(RecruitType.CORE, 1, validAnswers(), APPLICANT))
             .containsExactly(
                 new RecruitFormAnswer("text", RecruitQuestionType.LONG_TEXT, "자유 질문", null),
                 new RecruitFormAnswer("one", RecruitQuestionType.DROPDOWN, "one", "가"),
@@ -106,18 +121,18 @@ class RecruitDocumentServiceTest {
             Map<String, Object> answers = validAnswers();
             answers.put(id, value);
             assertFails(RecruitFormErrorCode.ANSWER_INVALID,
-                () -> service.acceptAnswers(RecruitType.CORE, 1, answers));
+                () -> service.acceptAnswers(RecruitType.CORE, 1, answers, APPLICANT));
         });
         for (Object value : List.of(1, "가", List.of("가", "가"), List.of(1), Map.of("a", "b"))) {
             Map<String, Object> answers = validAnswers();
             answers.put("many", value);
             assertFails(RecruitFormErrorCode.ANSWER_INVALID,
-                () -> service.acceptAnswers(RecruitType.CORE, 1, answers));
+                () -> service.acceptAnswers(RecruitType.CORE, 1, answers, APPLICANT));
         }
         Map<String, Object> missing = validAnswers();
         missing.remove("one");
         assertFails(RecruitFormErrorCode.ANSWER_INVALID,
-            () -> service.acceptAnswers(RecruitType.CORE, 1, missing));
+            () -> service.acceptAnswers(RecruitType.CORE, 1, missing, APPLICANT));
     }
 
     @Test
@@ -125,11 +140,117 @@ class RecruitDocumentServiceTest {
         saveEveryType();
 
         assertFails(RecruitFormErrorCode.FORM_CHANGED,
-            () -> service.acceptAnswers(RecruitType.CORE, 0, validAnswers()));
+            () -> service.acceptAnswers(RecruitType.CORE, 0, validAnswers(), APPLICANT));
         Map<String, Object> removed = validAnswers();
         removed.put("motivation", "지운 질문의 답");
         assertFails(RecruitFormErrorCode.FORM_CHANGED,
-            () -> service.acceptAnswers(RecruitType.CORE, null, removed));
+            () -> service.acceptAnswers(RecruitType.CORE, null, removed, APPLICANT));
+    }
+
+    @Test
+    void 유형마다_필요한_설정을_본다() {
+        List<RecruitFormPayload> broken = List.of(
+            form(plain("a", RecruitQuestionType.FILE, true)),
+            form(grid("a", RecruitQuestionType.SINGLE_GRID, List.of())),
+            form(grid("a", RecruitQuestionType.MULTI_GRID, List.of("행", "행"))),
+            form(scale("a", RecruitQuestionType.RATING, 0, 5)),
+            form(withOther("a", RecruitQuestionType.DROPDOWN, "가")),
+            form(interview("a", "10:00", "10:00", 30)),
+            form(interview("a", "10:00", "11:15", 30)),
+            form(interview("a", "22:00", "10:00", 30)));
+
+        for (RecruitFormPayload content : broken) {
+            assertFails(RecruitFormErrorCode.FORM_INVALID, () -> service.saveForm(RecruitType.CORE, 0, content, null));
+        }
+        assertFails(RecruitFormErrorCode.FORM_INVALID,
+            () -> service.saveForm(RecruitType.MEMBER, 0, form(interview("a", "10:00", "24:00", 30)), null));
+        assertThat(validator.validate(form(interview("a", "25:00", "9시", 30)))).hasSize(2);
+        assertThat(validator.validate(form(scale("a", RecruitQuestionType.SCALE, 2, 11)))).hasSize(2);
+    }
+
+    @Test
+    void 기타와_표와_척도와_시각과_링크를_받는다() {
+        service.saveForm(RecruitType.CORE, 0, form(
+            withOther("other", RecruitQuestionType.MULTI_CHOICE, "가", "나"),
+            grid("one", RecruitQuestionType.SINGLE_GRID, List.of("1행", "2행"), "가", "나"),
+            grid("many", RecruitQuestionType.MULTI_GRID, List.of("1행", "2행"), "가", "나"),
+            scale("scale", RecruitQuestionType.SCALE, 0, 10),
+            plain("time", RecruitQuestionType.TIME, true),
+            plain("link", RecruitQuestionType.LINK, true)), null);
+        Map<String, Object> answers = new HashMap<>(Map.of(
+            "other", List.of("가", " 직접 쓴 답 "),
+            "one", Map.of("2행", "나", "1행", "가"),
+            "many", Map.of("1행", List.of("가", "나"), "2행", List.of("나")),
+            "scale", 0,
+            "time", "18:30",
+            "link", "https://github.com/GDGoCINHA"));
+
+        assertThat(service.acceptAnswers(RecruitType.CORE, 1, answers, APPLICANT))
+            .extracting(RecruitFormAnswer::value)
+            .containsExactly(
+                List.of("가", "직접 쓴 답"),
+                List.of(Map.of("row", "1행", "choices", List.of("가")), Map.of("row", "2행", "choices", List.of("나"))),
+                List.of(
+                    Map.of("row", "1행", "choices", List.of("가", "나")),
+                    Map.of("row", "2행", "choices", List.of("나"))),
+                0, "18:30", "https://github.com/GDGoCINHA");
+
+        Map<String, List<Object>> wrong = Map.of(
+            "other", List.of(List.of("하나", "둘"), List.of(" "), List.of("가".repeat(201))),
+            "one", List.of(Map.of("1행", "가"), Map.of("1행", "가", "2행", "다"), Map.of("없는 행", "가"), "가"),
+            "many", List.of(Map.of("1행", "가", "2행", List.of("가"))),
+            "scale", List.of(11, -1, "5", 1.5),
+            "time", List.of("24:10", 18),
+            "link", List.of("javascript:alert(1)", "github.com", "https://", "그냥 글"));
+        wrong.forEach((id, values) -> values.forEach(value -> {
+            Map<String, Object> changed = new HashMap<>(answers);
+            changed.put(id, value);
+            assertFails(RecruitFormErrorCode.ANSWER_INVALID,
+                () -> service.acceptAnswers(RecruitType.CORE, 1, changed, APPLICANT));
+        }));
+    }
+
+    @Test
+    void 파일은_본인이_올린_것만_정한_수까지_받는다() {
+        service.saveForm(RecruitType.MEMBER, 0, form(file("file", 2)), null);
+        String own = S3KeyType.recruitForm.prefixOf(APPLICANT);
+
+        assertThat(service.acceptAnswers(
+                RecruitType.MEMBER, 1, Map.of("file", List.of(own + "a.pdf", own + "b.pdf")), APPLICANT))
+            .extracting(RecruitFormAnswer::value).containsExactly(List.of(own + "a.pdf", own + "b.pdf"));
+        assertFails(RecruitFormErrorCode.ANSWER_INVALID, () -> service.acceptAnswers(RecruitType.MEMBER, 1,
+            Map.of("file", List.of(own + "a", own + "b", own + "c")), APPLICANT));
+        for (String key : List.of(S3KeyType.recruitForm.prefixOf(2L) + "a.pdf", S3KeyType.recruitCore.prefixOf(APPLICANT) + "a")) {
+            assertThatThrownBy(() -> service.acceptAnswers(
+                    RecruitType.MEMBER, 1, Map.of("file", List.of(key)), APPLICANT))
+                .isInstanceOf(ResourceException.class);
+        }
+    }
+
+    @Test
+    void 면접_가능_일시는_면접_기간의_시간_칸에서만_고른다() {
+        service.saveForm(RecruitType.CORE, 0, form(interview("when", "10:00", "24:00", 30)), null);
+        // 기간을 정하기 전에는 고를 수 없으니 필수여도 비워 둔 채 받는다.
+        assertThat(service.acceptAnswers(RecruitType.CORE, 1, Map.of(), APPLICANT))
+            .extracting(RecruitFormAnswer::value).containsOnlyNulls();
+
+        periodService.save(RecruitType.CORE, Instant.parse("2027-01-01T00:00:00Z"), Instant.parse("2027-01-05T00:00:00Z"),
+            new RecruitScheduleNotice(null, Instant.parse("2027-01-09T15:00:00Z"), Instant.parse("2027-01-11T15:00:00Z"),
+                null, null, null, null, null), null);
+
+        assertThat(service.acceptAnswers(RecruitType.CORE, 1,
+                Map.of("when", List.of("2027-01-12T23:30", "2027-01-10T10:00")), APPLICANT))
+            .extracting(RecruitFormAnswer::value).containsExactly(List.of("2027-01-10T10:00", "2027-01-12T23:30"));
+        assertFails(RecruitFormErrorCode.ANSWER_INVALID,
+            () -> service.acceptAnswers(RecruitType.CORE, 1, Map.of(), APPLICANT));
+        assertFails(RecruitFormErrorCode.ANSWER_INVALID,
+            () -> service.acceptAnswers(RecruitType.CORE, 1, Map.of("when", List.of("내일")), APPLICANT));
+        for (String outside : List.of("2027-01-09T10:00", "2027-01-13T10:00", "2027-01-10T09:30", "2027-01-10T10:10")) {
+            assertFails(RecruitFormErrorCode.FORM_CHANGED,
+                () -> service.acceptAnswers(RecruitType.CORE, 1, Map.of("when", List.of(outside)), APPLICANT));
+        }
+        // 이 칸을 그리지 못하는 예전 화면에서 낸 지원서는 막지 않는다.
+        assertThat(service.acceptAnswers(RecruitType.CORE, null, Map.of(), APPLICANT)).hasSize(1);
     }
 
     private void saveEveryType() {
