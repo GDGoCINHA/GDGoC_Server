@@ -3,6 +3,8 @@ package inha.gdgoc.domain.eventapplication.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import inha.gdgoc.domain.board.event.entity.EventBoard;
+import inha.gdgoc.domain.board.event.repository.EventBoardRepository;
 import inha.gdgoc.domain.eventapplication.dto.request.EventApplicationSubmitRequest;
 import inha.gdgoc.domain.eventapplication.dto.request.EventApplicationSubmitRequest.AnswerEntry;
 import inha.gdgoc.domain.eventapplication.entity.EventApplication;
@@ -13,6 +15,7 @@ import inha.gdgoc.domain.eventapplication.enums.QuestionType;
 import inha.gdgoc.domain.eventapplication.repository.EventApplicationFormRepository;
 import inha.gdgoc.domain.eventapplication.repository.EventApplicationRepository;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -39,14 +42,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class EventApplicationReapplyTest {
 
-  private static final Long BOARD_ID = 4242L;
 
   @Autowired private EventApplicationService eventApplicationService;
   @Autowired private EventApplicationFormRepository formRepository;
   @Autowired private EventApplicationRepository applicationRepository;
+  @Autowired private EventBoardRepository eventBoardRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private EntityManager entityManager;
 
+  private Long boardId;
   private Long userId;
   private EventApplicationForm form;
 
@@ -64,10 +68,17 @@ class EventApplicationReapplyTest {
                 .build());
     user.changeRole(UserRole.MEMBER);
     userId = user.getId();
+    LocalDate eventDate = LocalDate.now().plusDays(1);
+    boardId =
+        eventBoardRepository
+            .save(
+                EventBoard.create(
+                    "행사", eventDate, eventDate, TeamType.TECH, null, "본문", true, userId, "홍길동"))
+            .getId();
 
     form =
         EventApplicationForm.create(
-            BOARD_ID,
+            boardId,
             "가을 해커톤",
             // 날짜를 고정하면 그 날이 지난 뒤부터 EVENT_ENDED 가드에 걸려 테스트가 깨진다.
             LocalDate.now().plusDays(1),
@@ -89,7 +100,7 @@ class EventApplicationReapplyTest {
   void reapplyWithSameAnswer() {
     Long questionId = firstQuestionId();
     apply(new AnswerEntry(questionId, "17"));
-    eventApplicationService.cancel(BOARD_ID, userId);
+    eventApplicationService.cancel(boardId, userId);
 
     assertThatCode(() -> apply(new AnswerEntry(questionId, "18"))).doesNotThrowAnyException();
 
@@ -106,7 +117,7 @@ class EventApplicationReapplyTest {
   void reapplyAfterFormGrew() {
     Long firstQuestionId = firstQuestionId();
     apply(new AnswerEntry(firstQuestionId, "17"));
-    eventApplicationService.cancel(BOARD_ID, userId);
+    eventApplicationService.cancel(boardId, userId);
 
     EventApplicationForm saved = formRepository.findById(form.getId()).orElseThrow();
     saved.addQuestion(question(saved, "한마디", 1));
@@ -129,7 +140,7 @@ class EventApplicationReapplyTest {
   void reapplyDropsRemovedAnswer() {
     Long questionId = firstQuestionId();
     apply(new AnswerEntry(questionId, "17"));
-    eventApplicationService.cancel(BOARD_ID, userId);
+    eventApplicationService.cancel(boardId, userId);
 
     apply();
 
@@ -138,7 +149,7 @@ class EventApplicationReapplyTest {
 
   private void apply(AnswerEntry... answers) {
     eventApplicationService.apply(
-        BOARD_ID, new EventApplicationSubmitRequest(List.of(answers)), userId, UserRole.MEMBER);
+        boardId, new EventApplicationSubmitRequest(List.of(answers)), userId, UserRole.MEMBER);
     // 서비스의 트랜잭션이 테스트 트랜잭션에 합류해 커밋이 없다. 제약 위반은 flush 에서 드러난다.
     entityManager.flush();
     entityManager.clear();

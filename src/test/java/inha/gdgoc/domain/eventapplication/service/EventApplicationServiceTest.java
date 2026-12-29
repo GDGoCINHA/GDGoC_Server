@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import inha.gdgoc.domain.board.event.entity.EventBoard;
+import inha.gdgoc.domain.board.event.repository.EventBoardRepository;
 import inha.gdgoc.domain.eventapplication.dto.request.EventApplicationSubmitRequest;
 import inha.gdgoc.domain.eventapplication.entity.EventApplication;
 import inha.gdgoc.domain.eventapplication.entity.EventApplicationForm;
@@ -17,6 +20,7 @@ import inha.gdgoc.domain.eventapplication.exception.EventApplicationErrorCode;
 import inha.gdgoc.domain.eventapplication.repository.EventApplicationFormRepository;
 import inha.gdgoc.domain.eventapplication.repository.EventApplicationRepository;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.domain.eventapplication.dto.request.AnonymousApplicationRequest;
@@ -47,6 +51,7 @@ class EventApplicationServiceTest {
 
   @Mock private EventApplicationFormRepository formRepository;
   @Mock private EventApplicationRepository applicationRepository;
+  @Mock private EventBoardRepository eventBoardRepository;
   @Mock private UserRepository userRepository;
 
   private EventApplicationService service;
@@ -57,11 +62,19 @@ class EventApplicationServiceTest {
         new EventApplicationService(
             formRepository,
             applicationRepository,
+            eventBoardRepository,
             userRepository,
             new AnswerValidator(),
             new AnswerCodec(new ObjectMapper()),
             new MajorNormalizer(),
             Clock.fixed(NOW, ZoneOffset.UTC));
+    // 취소는 게시글을 보지 않으므로 모든 테스트가 쓰지는 않는다.
+    lenient().when(eventBoardRepository.findById(BOARD_ID)).thenReturn(Optional.of(publishedBoard()));
+  }
+
+  private static EventBoard publishedBoard() {
+    LocalDate date = LocalDate.of(2026, 9, 10);
+    return EventBoard.create("행사", date, date, TeamType.TECH, null, "본문", true, 1L, "운영진");
   }
 
   @Test
