@@ -9,6 +9,7 @@ import inha.gdgoc.domain.admin.recruit.member.dto.response.RecruitMemberMemoFail
 import inha.gdgoc.domain.admin.recruit.member.dto.response.RecruitMemberMemoOpeningNotificationEnqueueResponse;
 import inha.gdgoc.domain.admin.recruit.member.dto.response.RecruitMemberMemoNotificationTemplateResponse;
 import inha.gdgoc.domain.admin.recruit.member.service.RecruitMemberMemoAdminService;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -52,6 +53,7 @@ public class RecruitMemberMemoAdminController {
 
     @Operation(summary = "신입생 지원 오픈 알림 메일 큐 적재", security = {@SecurityRequirement(name = "BearerAuth")})
     @PreAuthorize(LEAD_OR_HR_RULE)
+    @AuditAction("모집 시작 알림 발송")
     @PostMapping("/opening")
     public ResponseEntity<ApiResponse<RecruitMemberMemoOpeningNotificationEnqueueResponse, Void>> enqueueOpening(
             @Valid @RequestBody RecruitMemberMemoOpeningNotificationRequest request
@@ -62,6 +64,7 @@ public class RecruitMemberMemoAdminController {
 
     @Operation(summary = "신입생 지원 오픈 알림 메일 실패 건 재시도", security = {@SecurityRequirement(name = "BearerAuth")})
     @PreAuthorize(LEAD_OR_HR_RULE)
+    @AuditAction("모집 알림 재발송")
     @PostMapping("/retry-failed")
     public ResponseEntity<ApiResponse<RecruitMemberMemoFailedRetryResponse, Void>> retryFailed() {
         RecruitMemberMemoFailedRetryResponse response = adminService.retryFailedNotifications();

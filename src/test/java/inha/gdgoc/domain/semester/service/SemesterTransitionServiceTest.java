@@ -40,6 +40,7 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetails;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -137,6 +138,8 @@ class SemesterTransitionServiceTest {
         User guest = save("0006", UserRole.GUEST, null);
 
         transition();
+
+        assertThat(AuditDetails.current()).contains("학기: ", " → ", "전환 뒤 인원: ");
 
         assertThat(List.of(member, core, lead, guest)).allSatisfy(user -> assertRole(user, UserRole.GUEST, null));
         assertRole(organizer, UserRole.ORGANIZER, TeamType.HQ);
@@ -298,6 +301,11 @@ class SemesterTransitionServiceTest {
         assertError(
             () -> transition(new Staff(core.getId(), UserRole.ORGANIZER, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
         assertError(() -> transition(valid, valid), SemesterErrorCode.INVALID_STAFF);
+
+        User withdrawn = save("0003", UserRole.MEMBER, null);
+        withdrawn.withdraw(Instant.now());
+        assertError(
+            () -> transition(new Staff(withdrawn.getId(), UserRole.LEAD, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
         assertRole(core, UserRole.CORE, TeamType.TECH);
         assertThat(currentSemesterService.current()).isEqualTo(OLD);
     }

@@ -33,6 +33,7 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetails;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.ErrorCode;
 import jakarta.persistence.EntityManager;
@@ -126,6 +127,20 @@ class RecruitCoreReviewServiceTest {
     }
 
     @Test
+    void 탈퇴한_지원자는_합격시킬_수_없다() {
+        start(leadA);
+        schedule(leadA, leadB);
+        vote(leadA, RecruitCoreVote.APPROVE);
+        vote(leadB, RecruitCoreVote.APPROVE);
+        userRepository.findById(applicant.getId()).orElseThrow().withdraw(INTERVIEW_AT);
+        flushAndClear();
+
+        assertFails(RecruitCoreReviewErrorCode.APPLICANT_WITHDRAWN, () -> accept(organizer));
+
+        assertThat(userRepository.findById(applicant.getId()).orElseThrow().getUserRole()).isEqualTo(UserRole.GUEST);
+    }
+
+    @Test
     void 면접관_두_명이_동의하면_한_명이_합격을_확정한다() {
         start(leadA);
         schedule(leadA, leadB, leadC);
@@ -144,6 +159,7 @@ class RecruitCoreReviewServiceTest {
         assertFails(RecruitCoreReviewErrorCode.ENOUGH_APPROVALS, () -> reject(leadB));
 
         accept(organizer);
+        assertThat(AuditDetails.current()).contains("역할: GUEST → CORE", "결과: INTERVIEW → ACCEPTED");
         RecruitCoreReviewResponse done = reviewService.getReview(id, leadA);
         assertThat(done.resultStatus()).isEqualTo(RecruitCoreResultStatus.ACCEPTED);
         assertThat(done.result().byName()).isEqualTo("사용자9104");

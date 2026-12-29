@@ -13,6 +13,7 @@ import inha.gdgoc.domain.board.notice.dto.response.NoticeSummaryResponse;
 import inha.gdgoc.domain.board.notice.service.NoticeBoardService;
 import inha.gdgoc.domain.board.notice.service.PinnedNoticeService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
@@ -73,6 +74,7 @@ public class NoticeBoardController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("공지 등록")
   @PostMapping
   public ResponseEntity<ApiResponse<Long, Void>> createNotice(
       @AuthenticationPrincipal CustomUserDetails me, @Valid @RequestBody NoticeCreateRequest req) {
@@ -82,6 +84,7 @@ public class NoticeBoardController {
 
   /** 자유게시판과 달리 작성자라도 지금 운영진이 아니면 고치거나 지울 수 없다. 공지는 공식 안내이기 때문이다. */
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("공지 수정")
   @PatchMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> updateNotice(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -92,6 +95,7 @@ public class NoticeBoardController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("공지 삭제")
   @DeleteMapping("/{id}")
   public ResponseEntity<ApiResponse<Void, Void>> deleteNotice(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long id) {
@@ -112,6 +116,7 @@ public class NoticeBoardController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("공지 복구")
   @PostMapping("/{id}/restore")
   public ResponseEntity<ApiResponse<Void, Void>> restoreNotice(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long id) {
@@ -126,6 +131,7 @@ public class NoticeBoardController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.ORGANIZER))
+  @AuditAction("고정 공지 변경")
   @PutMapping("/pinned")
   public ResponseEntity<ApiResponse<Void, Void>> replacePinned(
       @AuthenticationPrincipal CustomUserDetails me, @Valid @RequestBody PinnedUpdateRequest req) {

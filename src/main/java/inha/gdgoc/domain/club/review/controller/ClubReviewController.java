@@ -5,6 +5,7 @@ import inha.gdgoc.domain.club.review.dto.request.ClubRevisionRequest;
 import inha.gdgoc.domain.club.review.dto.response.ClubReviewItemResponse;
 import inha.gdgoc.domain.club.review.service.ClubReviewService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -40,6 +41,7 @@ public class ClubReviewController {
         ApiResponse.ok("CLUB_REVIEW_QUEUE_RETRIEVED", clubReviewService.findQueue(status, clubId)));
   }
 
+  @AuditAction("소모임 활동 인증")
   @PostMapping("/{activityId}/approve")
   public ResponseEntity<ApiResponse<Void, Void>> approve(
       @AuthenticationPrincipal CustomUserDetails me, @PathVariable Long activityId) {
@@ -47,6 +49,7 @@ public class ClubReviewController {
     return ResponseEntity.ok(ApiResponse.ok("CLUB_ACTIVITY_APPROVED"));
   }
 
+  @AuditAction("소모임 활동 보완 요청")
   @PostMapping("/{activityId}/request-revision")
   public ResponseEntity<ApiResponse<Void, Void>> requestRevision(
       @AuthenticationPrincipal CustomUserDetails me,

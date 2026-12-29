@@ -4,6 +4,7 @@ import inha.gdgoc.domain.admin.game.dto.request.MbtiTeamMatchRequest;
 import inha.gdgoc.domain.admin.game.dto.response.MbtiAdminResultRowResponse;
 import inha.gdgoc.domain.admin.game.dto.response.MbtiTeamMatchResponse;
 import inha.gdgoc.domain.admin.game.service.MbtiAdminService;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
 import jakarta.validation.Valid;
@@ -34,6 +35,7 @@ public class MbtiAdminController {
     private final MbtiAdminService mbtiAdminService;
 
     @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("MBTI 결과 열람")
     @GetMapping("/results")
     public ResponseEntity<ApiResponse<Page<MbtiAdminResultRowResponse>, PageMeta>> listResults(
             @RequestParam(required = false) String q,
@@ -50,6 +52,7 @@ public class MbtiAdminController {
     }
 
     @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("MBTI 팀 매칭")
     @PostMapping("/team-matching")
     public ResponseEntity<ApiResponse<MbtiTeamMatchResponse, Void>> matchTeams(
             @Valid @RequestBody MbtiTeamMatchRequest request

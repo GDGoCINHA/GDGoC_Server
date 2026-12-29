@@ -8,6 +8,7 @@ import inha.gdgoc.domain.club.completion.dto.request.ClubRestWeeksRequest;
 import inha.gdgoc.domain.club.completion.dto.response.ClubCompletionResponse;
 import inha.gdgoc.domain.club.completion.service.ClubCompletionService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -70,6 +71,7 @@ public class ClubCompletionController {
 
   /** 리더. 제출하면 목표 상태가 SUBMITTED 가 된다. */
   @Authorize(@Condition(atLeast = UserRole.MEMBER))
+  @AuditAction("소모임 목표 결과 수정")
   @PutMapping("/api/v1/clubs/{clubId}/goal-result")
   public ResponseEntity<ApiResponse<Void, Void>> goalResult(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -80,6 +82,7 @@ public class ClubCompletionController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("소모임 목표 판정")
   @PostMapping("/api/v1/admin/clubs/{clubId}/goal-status")
   public ResponseEntity<ApiResponse<Void, Void>> goalStatus(
       @PathVariable Long clubId, @Valid @RequestBody ClubGoalStatusRequest req) {
@@ -89,6 +92,7 @@ public class ClubCompletionController {
 
   /** 계산값과 무관하게 확정한다. 미충족인데 COMPLETED 로 확정하는지는 화면에서 한 번 더 묻는다. */
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("소모임 완주 확정")
   @PostMapping("/api/v1/admin/clubs/{clubId}/completion")
   public ResponseEntity<ApiResponse<Void, Void>> confirm(
       @AuthenticationPrincipal CustomUserDetails me,

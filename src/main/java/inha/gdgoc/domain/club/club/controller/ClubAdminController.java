@@ -7,6 +7,7 @@ import inha.gdgoc.domain.club.club.service.ClubService;
 import inha.gdgoc.domain.club.member.dto.request.ClubLeaderChangeRequest;
 import inha.gdgoc.domain.club.member.service.ClubMemberService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
 import inha.gdgoc.global.security.annotation.Condition;
@@ -32,12 +33,14 @@ public class ClubAdminController {
   private final ClubDeleteService clubDeleteService;
   private final ClubMemberService clubMemberService;
 
+  @AuditAction("소모임 개설 승인")
   @PostMapping("/clubs/{clubId}/approve")
   public ResponseEntity<ApiResponse<Void, Void>> approve(@PathVariable Long clubId) {
     clubService.approve(clubId);
     return ResponseEntity.ok(ApiResponse.ok("CLUB_APPROVED"));
   }
 
+  @AuditAction("소모임 개설 반려")
   @PostMapping("/clubs/{clubId}/reject")
   public ResponseEntity<ApiResponse<Void, Void>> reject(
       @PathVariable Long clubId, @Valid @RequestBody(required = false) ClubRejectRequest req) {
@@ -46,12 +49,14 @@ public class ClubAdminController {
   }
 
   /** 공개된 소모임까지 지운다. 딸린 기록도 함께 지워져 되돌릴 수 없다. */
+  @AuditAction("소모임 삭제")
   @DeleteMapping("/clubs/{clubId}")
   public ResponseEntity<ApiResponse<Void, Void>> delete(@PathVariable Long clubId) {
     clubDeleteService.deleteByStaff(clubId);
     return ResponseEntity.ok(ApiResponse.ok("CLUB_DELETED"));
   }
 
+  @AuditAction("소모임 수정")
   @PatchMapping("/clubs/{clubId}")
   public ResponseEntity<ApiResponse<Void, Void>> updateClub(
       @PathVariable Long clubId, @Valid @RequestBody AdminClubUpdateRequest req) {
@@ -59,6 +64,7 @@ public class ClubAdminController {
     return ResponseEntity.ok(ApiResponse.ok("CLUB_UPDATED"));
   }
 
+  @AuditAction("소모임장 변경")
   @PostMapping("/clubs/{clubId}/leader")
   public ResponseEntity<ApiResponse<Void, Void>> changeLeader(
       @PathVariable Long clubId, @Valid @RequestBody ClubLeaderChangeRequest req) {

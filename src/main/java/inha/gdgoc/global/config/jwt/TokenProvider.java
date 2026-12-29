@@ -118,6 +118,7 @@ public class TokenProvider {
             userId = userIdNumber.longValue();
             final Long resolvedUserId = userId;
             User user = userRepository.findById(resolvedUserId)
+                    .filter(found -> !found.isWithdrawn())
                     .orElseThrow(() -> {
                         log.warn("JWT 검증 실패: ID가 {}인 유저를 찾을 수 없습니다.", resolvedUserId);
                         return new BusinessException(INVALID_JWT_REQUEST);

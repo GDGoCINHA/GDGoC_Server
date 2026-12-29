@@ -4,6 +4,7 @@ import inha.gdgoc.domain.club.export.dto.AdminClubRowResponse;
 import inha.gdgoc.domain.club.export.service.ClubAdminStatusService;
 import inha.gdgoc.domain.club.export.service.ClubStatusCsvWriter;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
 import inha.gdgoc.global.security.annotation.Condition;
@@ -42,6 +43,7 @@ public class ClubAdminStatusController {
   }
 
   /** 파일 응답이라 ApiResponse 로 감싸지 않는다. 표와 같은 행을 그대로 쓴다(필터 없음). */
+  @AuditAction("소모임 현황 다운로드")
   @GetMapping("/export")
   public ResponseEntity<byte[]> export(@RequestParam(required = false) Long termId) {
     byte[] body = clubStatusCsvWriter.write(clubAdminStatusService.findRows(termId, null));

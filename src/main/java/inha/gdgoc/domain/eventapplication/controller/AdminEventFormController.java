@@ -8,6 +8,7 @@ import inha.gdgoc.domain.eventapplication.dto.request.QuestionSaveRequest;
 import inha.gdgoc.domain.eventapplication.dto.response.EventFormResponse;
 import inha.gdgoc.domain.eventapplication.service.EventFormAdminService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
 import inha.gdgoc.global.security.annotation.Condition;
@@ -41,6 +42,7 @@ public class AdminEventFormController {
         ApiResponse.ok(FORM_RETRIEVED, eventFormAdminService.getForm(eventBoardId)));
   }
 
+  @AuditAction("행사 신청서 등록")
   @PostMapping
   public ResponseEntity<ApiResponse<Long, Void>> createForm(
       @PathVariable Long eventBoardId, @Valid @RequestBody EventFormSaveRequest req) {
@@ -48,6 +50,7 @@ public class AdminEventFormController {
         ApiResponse.ok(FORM_CREATED, eventFormAdminService.createForm(eventBoardId, req)));
   }
 
+  @AuditAction("행사 신청서 수정")
   @PutMapping
   public ResponseEntity<ApiResponse<Void, Void>> updateForm(
       @PathVariable Long eventBoardId, @Valid @RequestBody EventFormSaveRequest req) {
@@ -56,18 +59,21 @@ public class AdminEventFormController {
   }
 
   /** 부원에게 공개한다. 이 요청 전까지 행사 상세에는 신청 영역이 아예 그려지지 않는다. */
+  @AuditAction("행사 신청서 공개")
   @PostMapping("/publish")
   public ResponseEntity<ApiResponse<Void, Void>> publishForm(@PathVariable Long eventBoardId) {
     eventFormAdminService.publishForm(eventBoardId);
     return ResponseEntity.ok(ApiResponse.ok(FORM_PUBLISHED));
   }
 
+  @AuditAction("행사 신청서 삭제")
   @DeleteMapping
   public ResponseEntity<ApiResponse<Void, Void>> deleteForm(@PathVariable Long eventBoardId) {
     eventFormAdminService.deleteForm(eventBoardId);
     return ResponseEntity.ok(ApiResponse.ok(FORM_DELETED));
   }
 
+  @AuditAction("행사 신청서 질문 등록")
   @PostMapping("/questions")
   public ResponseEntity<ApiResponse<Long, Void>> addQuestion(
       @PathVariable Long eventBoardId, @Valid @RequestBody QuestionSaveRequest req) {
@@ -75,6 +81,7 @@ public class AdminEventFormController {
         ApiResponse.ok(QUESTION_CREATED, eventFormAdminService.addQuestion(eventBoardId, req)));
   }
 
+  @AuditAction("행사 신청서 질문 순서 변경")
   @PutMapping("/questions/order")
   public ResponseEntity<ApiResponse<Void, Void>> reorderQuestions(
       @PathVariable Long eventBoardId, @Valid @RequestBody QuestionOrderRequest req) {
@@ -82,6 +89,7 @@ public class AdminEventFormController {
     return ResponseEntity.ok(ApiResponse.ok(QUESTION_ORDER_UPDATED));
   }
 
+  @AuditAction("행사 신청서 질문 수정")
   @PutMapping("/questions/{questionId}")
   public ResponseEntity<ApiResponse<Void, Void>> updateQuestion(
       @PathVariable Long eventBoardId,
@@ -91,6 +99,7 @@ public class AdminEventFormController {
     return ResponseEntity.ok(ApiResponse.ok(QUESTION_UPDATED));
   }
 
+  @AuditAction("행사 신청서 질문 삭제")
   @DeleteMapping("/questions/{questionId}")
   public ResponseEntity<ApiResponse<Void, Void>> deleteQuestion(
       @PathVariable Long eventBoardId, @PathVariable Long questionId) {

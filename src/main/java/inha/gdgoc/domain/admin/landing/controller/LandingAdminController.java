@@ -7,6 +7,7 @@ import static inha.gdgoc.domain.landing.controller.message.LandingMessage.LANDIN
 import inha.gdgoc.domain.landing.dto.LandingContentPayload;
 import inha.gdgoc.domain.landing.service.LandingContentService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -44,6 +45,7 @@ public class LandingAdminController {
     }
 
     /** 초안을 통째로 덮어쓴다. 부분 수정은 없다 — 화면이 문서 전체를 들고 있다가 한 번에 보낸다. */
+    @AuditAction("온보딩 화면 수정")
     @PutMapping
     public ResponseEntity<ApiResponse<Void, Void>> saveDraft(
         @AuthenticationPrincipal CustomUserDetails me,
@@ -53,6 +55,7 @@ public class LandingAdminController {
     }
 
     /** 초안을 방문자에게 내보낸다. */
+    @AuditAction("온보딩 화면 발행")
     @PostMapping("/publish")
     public ResponseEntity<ApiResponse<Void, Void>> publish(
         @AuthenticationPrincipal CustomUserDetails me) {

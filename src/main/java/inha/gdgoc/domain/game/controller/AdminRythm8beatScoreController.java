@@ -5,6 +5,7 @@ import static inha.gdgoc.domain.game.controller.message.Rythm8beatScoreMessage.A
 import inha.gdgoc.domain.game.dto.response.Rythm8beatAdminScoreResponse;
 import inha.gdgoc.domain.game.service.Rythm8beatScoreService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.AccessGuard;
@@ -24,6 +25,7 @@ public class AdminRythm8beatScoreController {
     private final Rythm8beatScoreService rythm8beatScoreService;
     private final AccessGuard accessGuard;
 
+    @AuditAction("리듬게임 점수 열람")
     @GetMapping("/scores")
     public ResponseEntity<ApiResponse<List<Rythm8beatAdminScoreResponse>, Void>> getAllScores(
             @AuthenticationPrincipal TokenProvider.CustomUserDetails me

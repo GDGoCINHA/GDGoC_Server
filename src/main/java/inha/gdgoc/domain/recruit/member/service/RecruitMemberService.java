@@ -32,6 +32,7 @@ import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetail;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryResponse;
@@ -350,10 +351,15 @@ public class RecruitMemberService {
 
         if (Boolean.TRUE.equals(m.getIsPayed()) == isPayed) return;
 
+        AuditDetail.change("회비", paidLabel(!isPayed), paidLabel(isPayed));
         if (isPayed) m.markPaid();
         else m.markUnpaid();
 
         syncRoleWithPayment(m, isPayed);
+    }
+
+    private static String paidLabel(boolean isPayed) {
+        return isPayed ? "납부" : "미납";
     }
 
     /**
@@ -375,9 +381,11 @@ public class RecruitMemberService {
 
         for (User user : userRepository.findByEmailIgnoreCase(email.trim())) {
             if (isPayed && user.getUserRole() == UserRole.GUEST) {
+                AuditDetail.change("역할", UserRole.GUEST, UserRole.MEMBER);
                 user.changeRole(UserRole.MEMBER);
                 userRepository.save(user);
             } else if (!isPayed && user.getUserRole() == UserRole.MEMBER) {
+                AuditDetail.change("역할", UserRole.MEMBER, UserRole.GUEST);
                 user.changeRole(UserRole.GUEST);
                 userRepository.save(user);
             }
