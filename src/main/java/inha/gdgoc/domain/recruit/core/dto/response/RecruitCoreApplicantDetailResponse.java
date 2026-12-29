@@ -1,5 +1,8 @@
 package inha.gdgoc.domain.recruit.core.dto.response;
 
+import static inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType.LONG_TEXT;
+
+import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import java.time.Instant;
@@ -15,6 +18,7 @@ public record RecruitCoreApplicantDetailResponse(
     String wish,
     String strengths,
     String pledge,
+    List<RecruitFormAnswer> formAnswers,
     List<String> fileUrls,
     RecruitCoreResultStatus resultStatus,
     RecruitCoreApplicationReviewResponse review,
@@ -53,6 +57,18 @@ public record RecruitCoreApplicantDetailResponse(
         return build(entity, fileUrls, includeReview, List.of());
     }
 
+    /** 양식을 고칠 수 있기 전에 낸 지원서는 그때의 고정 질문으로 돌려준다. */
+    private static List<RecruitFormAnswer> formAnswersOf(RecruitCoreApplication entity) {
+        if (entity.getFormAnswers() != null) {
+            return entity.getFormAnswers();
+        }
+        return List.of(
+            new RecruitFormAnswer("motivation", LONG_TEXT, "지원 동기", entity.getMotivation()),
+            new RecruitFormAnswer("wish", LONG_TEXT, "희망 역할 및 수행하고 싶은 업무", entity.getWish()),
+            new RecruitFormAnswer("strengths", LONG_TEXT, "본인의 강점", entity.getStrengths()),
+            new RecruitFormAnswer("pledge", LONG_TEXT, "각오", entity.getPledge()));
+    }
+
     private static RecruitCoreApplicantDetailResponse build(
         RecruitCoreApplication entity,
         List<String> fileUrls,
@@ -69,6 +85,7 @@ public record RecruitCoreApplicantDetailResponse(
             entity.getWish(),
             entity.getStrengths(),
             entity.getPledge(),
+            formAnswersOf(entity),
             fileUrls,
             entity.getResultStatus(),
             includeReview ? RecruitCoreApplicationReviewResponse.from(entity) : null,

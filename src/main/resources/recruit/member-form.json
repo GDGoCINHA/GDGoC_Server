@@ -1,0 +1,74 @@
+{
+  "introNotes": [],
+  "questions": [
+    {
+      "id": "gdgInterest",
+      "type": "MULTI_CHOICE",
+      "label": "관심 분야",
+      "required": true,
+      "maxSelections": 3,
+      "options": [
+        "UI/UX",
+        "IT 기획 및 경영",
+        "PM",
+        "스타트업",
+        "디지털 마케팅 / 브랜딩",
+        "비즈니스 개발",
+        "Frontend",
+        "Backend",
+        "Mobile",
+        "Game",
+        "3D 디자인",
+        "AI / ML",
+        "Data Science / Big Data",
+        "Embedded Systems / IoT",
+        "Cybersecurity",
+        "Blockchain / Web3"
+      ]
+    },
+    {
+      "id": "gdgWish",
+      "type": "MULTI_CHOICE",
+      "label": "하고 싶은 활동",
+      "required": true,
+      "maxSelections": 3,
+      "options": [
+        "네트워킹",
+        "공부 메이트 & 스터디",
+        "프로젝트 경험 & 파트너",
+        "취업 & 진로 준비",
+        "타 대학과의 교류",
+        "구글 관련 활동 & 혜택",
+        "IT & 개발 지식",
+        "기타"
+      ]
+    },
+    {
+      "id": "gdgFeedback",
+      "type": "LONG_TEXT",
+      "label": "동아리 운영에 바라는 점",
+      "required": false,
+      "maxLength": 100
+    }
+  ],
+  "attachmentNote": null,
+  "privacy": [
+    {
+      "category": "부원 모집",
+      "purposes": [
+        "선발 전형 진행 및 결과 안내",
+        "성별/전공 비율 통계 분석"
+      ],
+      "fields": "이름, 성별, 생년월일, 주전공, 재학상태, 학번, 휴대전화번호, 이메일",
+      "retention": "동아리 탈퇴 시까지"
+    },
+    {
+      "category": "군 휴학 증빙",
+      "purposes": [
+        "군 휴학 부원 회비 면제 대상 확인"
+      ],
+      "fields": "복무 확인 서류 (입영통지서, 복무증명서 등)",
+      "retention": "확인 후 5일 이내 파기"
+    }
+  ]
+}

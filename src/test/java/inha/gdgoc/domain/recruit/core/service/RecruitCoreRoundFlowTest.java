@@ -16,6 +16,7 @@ import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreAlreadyAppliedException;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreRoundRepository;
+import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
@@ -227,17 +228,21 @@ class RecruitCoreRoundFlowTest {
             new RecruitCoreSessionResolver(roundRepository, clock),
             majorNormalizer,
             s3Service,
+            recruitDocumentService,
             Instant.parse("2026-08-01T00:00:00Z"),
             Instant.parse("2027-02-28T00:00:00Z"),
             clock);
     }
+
+    @Autowired
+    private RecruitDocumentService recruitDocumentService;
 
     private Long submitAt(Instant now) {
         String fileKey = S3KeyType.recruitCore.prefixOf(applicant.getId()) + "resume.pdf";
         return serviceAt(now).submit(applicant.getId(), new RecruitCoreApplicationCreateRequest(
             new RecruitCoreApplicationSnapshotRequest(
                 "홍길동", "12200001", "01000000001", "컴퓨터공학과", "hong@inha.edu"),
-            "TECH", "motivation", "wish", "strengths", "pledge", List.of(fileKey))).applicationId();
+            "TECH", "motivation", "wish", "strengths", "pledge", List.of(fileKey), null, null)).applicationId();
     }
 
     private void reject(Long id) {
