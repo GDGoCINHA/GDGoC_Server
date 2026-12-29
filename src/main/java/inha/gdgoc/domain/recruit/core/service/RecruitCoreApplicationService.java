@@ -20,6 +20,8 @@ import inha.gdgoc.domain.recruit.core.exception.RecruitCoreApplicationNotFoundEx
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreClosedException;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreNotOpenException;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
+import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
+import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.exception.ResourceErrorCode;
 import inha.gdgoc.domain.resource.exception.ResourceException;
@@ -54,6 +56,7 @@ public class RecruitCoreApplicationService {
     private final RecruitCoreSessionResolver recruitCoreSessionResolver;
     private final MajorNormalizer majorNormalizer;
     private final S3Service s3Service;
+    private final RecruitDocumentService recruitDocumentService;
     private final Instant configuredOpenAt;
     private final Instant configuredCloseAt;
     private final Clock clock;
@@ -76,11 +79,12 @@ public class RecruitCoreApplicationService {
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
         S3Service s3Service,
+        RecruitDocumentService recruitDocumentService,
         @Value("${app.recruit.core.open-at}") String openAt,
         @Value("${app.recruit.core.close-at}") String closeAt,
         RecruitPeriodOverrideReader overrideReader
     ) {
-        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service,
+        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service, recruitDocumentService,
             OffsetDateTime.parse(openAt).toInstant(),
             OffsetDateTime.parse(closeAt).toInstant(),
             Clock.system(ZoneId.of("Asia/Seoul")),
@@ -94,11 +98,12 @@ public class RecruitCoreApplicationService {
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
         S3Service s3Service,
+        RecruitDocumentService recruitDocumentService,
         Instant openAt,
         Instant closeAt,
         Clock clock
     ) {
-        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service,
+        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service, recruitDocumentService,
             openAt, closeAt, clock, RecruitPeriodOverrideReader.NONE);
     }
 
@@ -108,6 +113,7 @@ public class RecruitCoreApplicationService {
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
         S3Service s3Service,
+        RecruitDocumentService recruitDocumentService,
         Instant openAt,
         Instant closeAt,
         Clock clock,
@@ -123,6 +129,7 @@ public class RecruitCoreApplicationService {
         this.recruitCoreSessionResolver = recruitCoreSessionResolver;
         this.majorNormalizer = majorNormalizer;
         this.s3Service = s3Service;
+        this.recruitDocumentService = recruitDocumentService;
         this.configuredOpenAt = openAt;
         this.configuredCloseAt = closeAt;
         this.clock = clock;
@@ -189,6 +196,8 @@ public class RecruitCoreApplicationService {
         if (!fileUrls.stream().allMatch(key -> key.startsWith(ownPrefix))) {
             throw new ResourceException(ResourceErrorCode.INVALID_FILE_KEY);
         }
+        List<RecruitFormAnswer> formAnswers = recruitDocumentService.acceptAnswers(
+            RecruitType.CORE, request.formRevision(), request.answersByQuestionId());
         String cleanPhone = request.snapshot().phone().replaceAll("[^0-9]", "");
         RecruitCoreApplication application = RecruitCoreApplication.builder()
             .user(user)
@@ -200,10 +209,12 @@ public class RecruitCoreApplicationService {
             .major(majorNormalizer.normalize(request.snapshot().major()))
             .email(request.snapshot().email())
             .team(request.team())
-            .motivation(request.motivation())
-            .wish(request.wish())
-            .strengths(request.strengths())
-            .pledge(request.pledge())
+            .formAnswers(formAnswers)
+            // 아래 네 칸은 배포를 되돌려도 답변이 보이도록 함께 채운다. 화면은 formAnswers 를 읽는다.
+            .motivation(textOf(formAnswers, "motivation"))
+            .wish(textOf(formAnswers, "wish"))
+            .strengths(textOf(formAnswers, "strengths"))
+            .pledge(textOf(formAnswers, "pledge"))
             .fileUrls(fileUrls)
             .resultStatus(RecruitCoreResultStatus.SUBMITTED)
             .build();
@@ -244,6 +255,14 @@ public class RecruitCoreApplicationService {
         }
         return RecruitCoreApplicantDetailResponse.from(
             application, toPrivateFileUrls(application.getFileUrls()), privileged);
+    }
+
+    private static String textOf(List<RecruitFormAnswer> answers, String questionId) {
+        return answers.stream()
+            .filter(answer -> answer.questionId().equals(questionId) && answer.value() instanceof String)
+            .map(answer -> (String) answer.value())
+            .findFirst()
+            .orElse(null);
     }
 
     private List<String> toPrivateFileUrls(List<String> fileKeys) {

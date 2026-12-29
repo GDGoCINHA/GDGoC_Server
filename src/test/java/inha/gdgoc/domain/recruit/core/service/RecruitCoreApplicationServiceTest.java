@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +26,9 @@ import inha.gdgoc.domain.recruit.core.exception.RecruitCoreClosedException;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreNotOpenException;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import inha.gdgoc.domain.recruit.form.repository.RecruitDocumentRepository;
+import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
@@ -75,6 +79,9 @@ class RecruitCoreApplicationServiceTest {
     @Mock
     private S3Service s3Service;
 
+    private final RecruitDocumentService recruitDocumentService =
+        new RecruitDocumentService(mock(RecruitDocumentRepository.class), new ObjectMapper());
+
     private RecruitCoreApplicationService service;
 
     @BeforeEach
@@ -90,6 +97,7 @@ class RecruitCoreApplicationServiceTest {
             recruitCoreSessionResolver,
             majorNormalizer,
             s3Service,
+            recruitDocumentService,
             OPEN_AT,
             CLOSE_AT,
             Clock.fixed(now, ZoneOffset.UTC));
@@ -339,7 +347,7 @@ class RecruitCoreApplicationServiceTest {
     @Test
     void constructor_whenOpenAtNotBeforeCloseAt_throws() {
         assertThatThrownBy(() -> new RecruitCoreApplicationService(
-            repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service,
+            repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service, recruitDocumentService,
             CLOSE_AT, OPEN_AT, Clock.fixed(DURING_OPEN, ZoneOffset.UTC)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("open-at");
@@ -356,7 +364,9 @@ class RecruitCoreApplicationServiceTest {
             "wish",
             "strengths",
             "pledge",
-            List.of("user/1/recruit/core/uuid-resume.pdf"));
+            List.of("user/1/recruit/core/uuid-resume.pdf"),
+            null,
+            null);
     }
 
     private User createUser(Long id) {

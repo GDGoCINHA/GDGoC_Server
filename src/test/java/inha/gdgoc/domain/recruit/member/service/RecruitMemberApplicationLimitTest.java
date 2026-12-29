@@ -128,9 +128,10 @@ class RecruitMemberApplicationLimitTest {
             .doesNotContain(key);
     }
 
+    @SuppressWarnings("unchecked")
     private void applyWithProof(User account, String proofFile) {
         Map<String, Object> payload = new HashMap<>(payload("12200001", "01000000001", "hong@inha.edu"));
-        Map<String, Object> answers = new HashMap<>();
+        Map<String, Object> answers = new HashMap<>((Map<String, Object>) payload.get("answers"));
         answers.put("proofFileUrl", proofFile);
         payload.put("answers", answers);
         recruitMemberService.addRecruitMember(payload, null, account.getId());
@@ -393,8 +394,8 @@ class RecruitMemberApplicationLimitTest {
         member.put("isPayed", false);
 
         Map<String, Object> answers = new HashMap<>();
-        answers.put("gdgInterest", List.of("BackEnd"));
-        answers.put("gdgWish", List.of("스터디"));
+        answers.put("gdgInterest", List.of("Backend"));
+        answers.put("gdgWish", List.of("공부 메이트 & 스터디"));
         answers.put("gdgFeedback", "없습니다");
 
         Map<String, Object> payload = new HashMap<>();

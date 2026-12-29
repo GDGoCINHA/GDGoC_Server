@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.recruit.core.entity;
 
 import com.vladmihalcea.hibernate.type.json.JsonType;
+import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
@@ -69,16 +70,21 @@ public class RecruitCoreApplication extends BaseEntity {
     @Column(name = "team", nullable = false)
     private String team;
 
-    @Column(name = "motivation", nullable = false, columnDefinition = "text")
+    /** 제출 당시의 질문과 답변. 양식을 고칠 수 있기 전에 낸 지원서에는 없고, 그때는 아래 네 칸을 읽는다. */
+    @Type(JsonType.class)
+    @Column(name = "form_answers", columnDefinition = "jsonb")
+    private List<RecruitFormAnswer> formAnswers;
+
+    @Column(name = "motivation", columnDefinition = "text")
     private String motivation;
 
-    @Column(name = "wish", nullable = false, columnDefinition = "text")
+    @Column(name = "wish", columnDefinition = "text")
     private String wish;
 
-    @Column(name = "strengths", nullable = false, columnDefinition = "text")
+    @Column(name = "strengths", columnDefinition = "text")
     private String strengths;
 
-    @Column(name = "pledge", nullable = false, columnDefinition = "text")
+    @Column(name = "pledge", columnDefinition = "text")
     private String pledge;
 
     @Type(JsonType.class)

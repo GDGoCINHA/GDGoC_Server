@@ -17,6 +17,9 @@ import inha.gdgoc.domain.recruit.member.dto.response.CheckEmailResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.CheckPhoneNumberResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.CheckStudentIdResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
+import inha.gdgoc.domain.recruit.common.enums.RecruitType;
+import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
+import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.recruit.member.entity.Answer;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
@@ -56,6 +59,9 @@ import org.springframework.web.multipart.MultipartFile;
 public class RecruitMemberService {
     private static final long MAX_PROOF_FILE_SIZE = 10 * 1024 * 1024;
     private static final String INHA_EMAIL_DOMAIN = "@inha.edu";
+    private static final String PROOF_FILE_KEY = "proofFileUrl";
+    /** 양식이 고정이던 때의 질문. 예전 화면은 이 이름으로 답을 보내고, answer 표에도 이 질문만 담긴다. */
+    private static final List<String> FIXED_QUESTION_IDS = List.of("gdgInterest", "gdgWish", "gdgFeedback");
 
     private final RecruitMemberRepository recruitMemberRepository;
     private final RecruitMemberMemoRepository recruitMemberMemoRepository;
@@ -66,6 +72,7 @@ public class RecruitMemberService {
     private final ActivitySemesterService activitySemesterService;
     private final S3Service s3Service;
     private final MajorNormalizer majorNormalizer;
+    private final RecruitDocumentService recruitDocumentService;
 
     /**
      * 지원을 접수한다.
@@ -77,17 +84,13 @@ public class RecruitMemberService {
     public void addRecruitMember(Map<String, Object> requestPayload, MultipartFile file, Long userId) {
         User applicant = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
-        RecruitMemberRequest memberRequest;
-        Map<String, Object> answers;
-
-        if (requestPayload.containsKey("member")) {
-            ApplicationRequest applicationRequest = objectMapper.convertValue(requestPayload, ApplicationRequest.class);
-            memberRequest = applicationRequest.getMember();
-            answers = normalizeAnswers(applicationRequest.getAnswers());
-        } else {
-            memberRequest = buildMemberFromNumberedPayload(requestPayload);
-            answers = buildAnswersFromNumberedPayload(requestPayload);
-        }
+        RecruitMemberRequest memberRequest = requestPayload.containsKey("member")
+                ? objectMapper.convertValue(requestPayload, ApplicationRequest.class).getMember()
+                : buildMemberFromNumberedPayload(requestPayload);
+        List<RecruitFormAnswer> formAnswers = recruitDocumentService.acceptAnswers(
+                RecruitType.MEMBER, readFormRevision(requestPayload), readFormAnswers(requestPayload));
+        Map<String, Object> answers = toFixedQuestionAnswers(formAnswers);
+        putIfPresent(answers, PROOF_FILE_KEY, readProofFileKey(requestPayload));
 
         memberRequest = memberRequest.withIdentity(
                 applicant.getName(),
@@ -108,7 +111,7 @@ public class RecruitMemberService {
                         memberRequest.getStudentId(), memberRequest.getName(), ex.toString());
                 throw ex;
             }
-            answers.put("proofFileUrl", key);
+            answers.put(PROOF_FILE_KEY, key);
         }
         validateProofFileKey(answers, userId);
 
@@ -117,6 +120,7 @@ public class RecruitMemberService {
         validateNotAppliedThisSemester(memberRequest, semester);
 
         RecruitMember member = memberRequest.toEntity(semester, majorNormalizer);
+        member.recordFormAnswers(formAnswers);
         recruitMemberRepository.save(member);
 
         List<Answer> answerEntities = answers.entrySet().stream()
@@ -453,15 +457,35 @@ public class RecruitMemberService {
         return objectMapper.convertValue(member, RecruitMemberRequest.class);
     }
 
-    private Map<String, Object> buildAnswersFromNumberedPayload(Map<String, Object> payload) {
-        Map<String, Object> step6 = asMap(payload.get("6"));
+    /** 지원자가 본 양식의 판 번호. 예전 화면은 보내지 않는다. */
+    private Integer readFormRevision(Map<String, Object> payload) {
+        return payload.get("formRevision") instanceof Number revision ? revision.intValue() : null;
+    }
 
+    /** 질문 id 로 찾는 답변. 예전 화면은 고정 질문 세 개를 6단계에 담아 보낸다. */
+    private Map<String, Object> readFormAnswers(Map<String, Object> payload) {
         Map<String, Object> answers = new HashMap<>();
-        putIfPresent(answers, "gdgInterest", step6.get("gdgInterest"));
-        putIfPresent(answers, "gdgWish", step6.get("gdgWish"));
-        putIfPresent(answers, "gdgFeedback", step6.get("gdgFeedback"));
-        putIfPresent(answers, "proofFileUrl", step6.get("proofFileUrl"));
+        if (payload.containsKey("answers")) {
+            answers.putAll(asMap(payload.get("answers")));
+            answers.remove(PROOF_FILE_KEY);
+            return answers;
+        }
+        Map<String, Object> step6 = asMap(payload.get("6"));
+        FIXED_QUESTION_IDS.forEach(id -> putIfPresent(answers, id, step6.get(id)));
+        return answers;
+    }
 
+    private Object readProofFileKey(Map<String, Object> payload) {
+        Object fromAnswers = asMap(payload.get("answers")).get(PROOF_FILE_KEY);
+        return fromAnswers != null ? fromAnswers : asMap(payload.get("6")).get(PROOF_FILE_KEY);
+    }
+
+    /** 배포를 되돌려도 답변이 보이도록 고정 질문은 예전 표에도 함께 남긴다. 화면은 formAnswers 를 읽는다. */
+    private Map<String, Object> toFixedQuestionAnswers(List<RecruitFormAnswer> formAnswers) {
+        Map<String, Object> answers = new HashMap<>();
+        formAnswers.stream()
+                .filter(answer -> FIXED_QUESTION_IDS.contains(answer.questionId()))
+                .forEach(answer -> putIfPresent(answers, answer.questionId(), answer.value()));
         return answers;
     }
 
@@ -479,21 +503,9 @@ public class RecruitMemberService {
         }
     }
 
-    private Map<String, Object> normalizeAnswers(Map<String, Object> rawAnswers) {
-        Map<String, Object> answers = new HashMap<>();
-        if (rawAnswers == null) {
-            return answers;
-        }
-        putIfPresent(answers, "gdgInterest", rawAnswers.get("gdgInterest"));
-        putIfPresent(answers, "gdgWish", rawAnswers.get("gdgWish"));
-        putIfPresent(answers, "gdgFeedback", rawAnswers.get("gdgFeedback"));
-        putIfPresent(answers, "proofFileUrl", rawAnswers.get("proofFileUrl"));
-        return answers;
-    }
-
     /** 저장하는 값은 URL 이 아니라 S3 키다. 응답에서 서명해 주므로 본인이 올린 키만 받는다. */
     private void validateProofFileKey(Map<String, Object> answers, Long userId) {
-        Object proofFile = answers.get("proofFileUrl");
+        Object proofFile = answers.get(PROOF_FILE_KEY);
         if (proofFile == null || (proofFile instanceof String blank && blank.isBlank())) {
             return;
         }
