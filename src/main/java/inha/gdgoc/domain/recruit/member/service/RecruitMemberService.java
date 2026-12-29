@@ -2,6 +2,7 @@ package inha.gdgoc.domain.recruit.member.service;
 
 import static inha.gdgoc.domain.recruit.member.exception.RecruitMemberErrorCode.RECRUIT_MEMBER_NOT_FOUND;
 import static inha.gdgoc.domain.recruit.member.exception.RecruitMemberErrorCode.RECRUIT_MEMBER_ALREADY_APPLIED;
+import static inha.gdgoc.domain.recruit.member.exception.RecruitMemberErrorCode.RECRUIT_MEMBER_ALREADY_STAFF;
 import static inha.gdgoc.domain.recruit.member.exception.RecruitMemberErrorCode.RECRUIT_MEMBER_INVALID_EMAIL_DOMAIN;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -85,6 +86,10 @@ public class RecruitMemberService {
     public void addRecruitMember(Map<String, Object> requestPayload, MultipartFile file, Long userId) {
         User applicant = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
+        // 운영진은 지원서 없이도 명단에 든다(StaffMemberService).
+        if (UserRole.hasAtLeast(applicant.getUserRole(), UserRole.CORE)) {
+            throw new RecruitMemberException(RECRUIT_MEMBER_ALREADY_STAFF);
+        }
         RecruitMemberRequest memberRequest = requestPayload.containsKey("member")
                 ? objectMapper.convertValue(requestPayload, ApplicationRequest.class).getMember()
                 : buildMemberFromNumberedPayload(requestPayload);

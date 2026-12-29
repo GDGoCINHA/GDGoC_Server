@@ -16,6 +16,7 @@ import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCorePeriodStatus;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreAlreadyAppliedException;
+import inha.gdgoc.domain.recruit.core.exception.RecruitCoreAlreadyStaffException;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreApplicationNotFoundException;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreClosedException;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreNotOpenException;
@@ -158,6 +159,9 @@ public class RecruitCoreApplicationService {
         String session = current.session();
         return findBlockingApplication(userId, current)
             .map(app -> RecruitCoreEligibilityResponse.ineligible(session, "ALREADY_APPLIED", app.getId()))
+            .or(() -> userRepository.findById(userId)
+                .filter(RecruitCoreApplicationService::isStaff)
+                .map(user -> RecruitCoreEligibilityResponse.ineligible(session, "ALREADY_STAFF", null)))
             .orElseGet(() -> RecruitCoreEligibilityResponse.eligible(session));
     }
 
@@ -171,6 +175,7 @@ public class RecruitCoreApplicationService {
             });
 
         User user = getUser(userId);
+        requireNotStaff(user);
         return RecruitCorePrefillResponse.from(user);
     }
 
@@ -190,6 +195,7 @@ public class RecruitCoreApplicationService {
             });
 
         User user = getUser(userId);
+        requireNotStaff(user);
         List<String> fileUrls = request.fileUrls() == null
             ? List.of()
             : List.copyOf(request.fileUrls());
@@ -301,6 +307,18 @@ public class RecruitCoreApplicationService {
             }
             throw ex;
         }
+    }
+
+    /** 모집 회차와 상관없이 지금 운영진이면 받지 않는다. 다음 학기에 이어서 할 사람은 학기를 전환할 때 지정한다. */
+    private static void requireNotStaff(User user) {
+        if (isStaff(user)) {
+            log.warn("[recruit-core] 지원 거절(운영진) - userId={}, role={}", user.getId(), user.getUserRole());
+            throw new RecruitCoreAlreadyStaffException();
+        }
+    }
+
+    private static boolean isStaff(User user) {
+        return UserRole.hasAtLeast(user.getUserRole(), UserRole.CORE);
     }
 
     private User getUser(Long userId) {

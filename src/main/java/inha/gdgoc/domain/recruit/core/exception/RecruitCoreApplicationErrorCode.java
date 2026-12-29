@@ -8,6 +8,7 @@ public enum RecruitCoreApplicationErrorCode {
     RECRUITMENT_NOT_OPEN("RECRUITMENT_NOT_OPEN", "코어 지원 기간이 아직 시작되지 않았습니다.", HttpStatus.FORBIDDEN),
     RECRUITMENT_CLOSED("RECRUITMENT_CLOSED", "코어 지원 기간이 종료되었습니다.", HttpStatus.FORBIDDEN),
     ALREADY_APPLIED("ALREADY_APPLIED", "이미 지원이 완료되었습니다.", HttpStatus.CONFLICT),
+    ALREADY_STAFF("ALREADY_STAFF", "이미 운영진이라 지원할 수 없습니다.", HttpStatus.CONFLICT),
     APPLICATION_NOT_FOUND("APPLICATION_NOT_FOUND", "제출된 운영진 지원서가 없습니다.", HttpStatus.NOT_FOUND);
 
     private final String code;

@@ -27,6 +27,16 @@ public class RecruitCoreControllerExceptionHandler {
         return ResponseEntity.status(code.getStatus()).body(body);
     }
 
+    @ExceptionHandler(RecruitCoreAlreadyStaffException.class)
+    public ResponseEntity<RecruitCoreApplicationErrorResponse> handleAlreadyStaff(
+        RecruitCoreAlreadyStaffException ex
+    ) {
+        log.info("RecruitCoreAlreadyStaffException: {}", ex.getMessage());
+        var code = ex.getErrorCode();
+        return ResponseEntity.status(code.getStatus())
+            .body(RecruitCoreApplicationErrorResponse.of(code.getCode(), code.getMessage()));
+    }
+
     @ExceptionHandler(RecruitCoreClosedException.class)
     public ResponseEntity<RecruitCoreApplicationErrorResponse> handleClosed(
         RecruitCoreClosedException ex

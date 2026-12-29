@@ -19,6 +19,14 @@
 
 공지사항과 자유게시판은 예외다. 글이 그대로 남아 로그인한 누구나 읽고, 자유게시판은 GUEST가 된 작성자도 자기 글과 댓글을 고치거나 지울 수 있다. 공지는 지금 운영진인 작성자와 ORGANIZER 이상만 고치거나 지운다. 새 글은 지금 역할로만 쓸 수 있다. 응답의 `semester`는 글을 쓴 학기다. `semester.started_at`과 작성 시각으로 정하므로 따로 저장하지 않는다.
 
+## 새 학기 운영진과 부원 명단
+
+운영진은 부원 지원서를 내지 않는다. 그래서 대시보드 「Members」는 지원자와 함께 **지금 역할이 CORE·LEAD·ORGANIZER 인 사람**을 이번 학기 명단에 보여 준다. 역할을 그대로 읽으므로 이미 전환한 학기에도 데이터를 넣을 필요가 없다. 다음 학기에 미리 합격한 부원은 전환 뒤부터 나온다.
+
+- 이번 학기 운영진 지원에 합격하지 않은 운영진은 명단과 프로필에 「자동할당/이월」로 나온다.
+- 회비는 `staff_payment`에 학기별로 남고 역할을 바꾸지 않는다. 전환하면 `semester_roster.is_payed`로 복사된다.
+- 지금 운영진인 사람은 **모집 회차와 상관없이** 운영진 모집과 부원 모집에 지원할 수 없다. 이어서 할 사람은 전환할 때 직접 지정한다.
+
 ## 순서
 
 1. 새 학기 운영진 합격 처리를 마친다.
@@ -39,6 +47,7 @@
 
 ```sql
 SELECT (SELECT count(*) FROM recruit_member WHERE admission_semester = 'Y27_1' AND is_payed) AS paid,
+       (SELECT count(*) FROM staff_payment WHERE semester_code = 'Y27_1') AS staff_paid,
        (SELECT count(*) FROM meetings WHERE semester_code = 'Y27_1') AS meetings,
        (SELECT count(*) FROM club c JOIN club_term t ON t.id = c.term_id WHERE t.name = '2027-1학기') AS clubs;
 ```

@@ -9,6 +9,7 @@ import inha.gdgoc.domain.club.completion.service.ClubCompletionService;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.semester.service.ActivitySemesterService;
+import inha.gdgoc.domain.semester.service.CurrentStaffService;
 import inha.gdgoc.domain.user.dto.request.UpdateUserProfileRequest;
 import inha.gdgoc.domain.user.dto.response.UserImageResponse;
 import inha.gdgoc.domain.user.dto.response.UserProfileResponse;
@@ -40,6 +41,7 @@ public class UserProfileService {
     private final S3Service s3Service;
     private final MajorNormalizer majorNormalizer;
     private final ActivitySemesterService activitySemesterService;
+    private final CurrentStaffService currentStaffService;
     private final ClubCompletionService clubCompletionService;
 
     @Transactional(readOnly = true)
@@ -95,7 +97,8 @@ public class UserProfileService {
                 user,
                 activitySemesterService.findAll(user),
                 clubCompletionService.findCompleted(user.getId()),
-                activitySemesterService.findReapplySemester(user).orElse(null)
+                activitySemesterService.findReapplySemester(user).orElse(null),
+                currentStaffService.isAutoAssigned(user)
         );
     }
 
