@@ -31,7 +31,7 @@ public record LandingContentPayload(
     @Valid @NotNull @Size(max = 12) List<LandingHackathon> hackathons,
     @Valid @NotNull @Size(max = 12) List<LandingFaq> faqs,
     @Valid @NotNull LandingContact contact,
-    /** 히어로 배지에 붙는 학기 표기. 예: {@code 2026-2}. */
+    /** 지원 화면 제목에 붙는 학기 표기. 예: {@code 2026-2}. */
     @NotBlank @Size(max = 20) String semesterLabel) {
 
   /**
@@ -61,7 +61,15 @@ public record LandingContentPayload(
       @NotBlank @Size(max = 60) String titleAccent,
       @Size(max = 30) String titleTail,
       @Size(max = 200) String description,
-      @Size(max = 120) String ctaNote) {}
+      @Size(max = 120) String ctaNote,
+      /**
+       * 첫 화면의 모집 문구. 학기까지 직접 적는다. 예: 2027-1 부원 모집 중.
+       *
+       * <p>나중에 추가한 칸이라 예전에 저장한 문서에는 없다. null 이면 웹이 기본값을 쓰고, 빈 문자열이면 숨긴다.
+       */
+      @Size(max = 40) String recruitStatus,
+      /** 모집 문구 옆의 보조 문구. 예: 학기 중 상시 모집. null 과 빈 문자열은 위와 같다. */
+      @Size(max = 60) String recruitNote) {}
 
   /**
    * 커뮤니티 소개.
