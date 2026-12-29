@@ -16,4 +16,8 @@ public interface FreeBoardJpaRepository extends JpaRepository<FreeBoard, Long> {
   @Modifying
   @Query("UPDATE FreeBoard f SET f.viewCount = f.viewCount + 1 WHERE f.id = :id")
   void increaseViewCount(@Param("id") Long id);
+
+  @Modifying
+  @Query("UPDATE FreeBoard b SET b.authorName = :authorName WHERE b.authorId = :authorId")
+  void renameAuthor(@Param("authorId") Long authorId, @Param("authorName") String authorName);
 }

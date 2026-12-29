@@ -15,6 +15,7 @@ import inha.gdgoc.domain.auth.exception.AuthException;
 import inha.gdgoc.domain.auth.service.AuthService;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.exception.GlobalErrorCode;
@@ -48,6 +49,7 @@ public class AuthController {
         }
     }
 
+    @AuditAction(value = "관리자 로그인", anonymous = true)
     @PostMapping("/admin/login")
     public ResponseEntity<?> adminLogin(@RequestBody LoginRequest request) {
         try {
@@ -97,8 +99,10 @@ public class AuthController {
                             ACCESS_TOKEN_REFRESH_SUCCESS,
                             new AccessTokenResponse(result.accessToken(), result.user())
                     ));
-        } catch (Exception e) {
-            log.error("Token refresh failed", e);
+        } catch (IllegalArgumentException e) {
+            // 토큰이 잘못된 경우만 403 이다. 웹은 403 을 로그인 만료로 보고 로그아웃하므로,
+            // 저장소 장애 같은 나머지 예외는 그대로 던져 5xx 로 내보낸다.
+            log.warn("Token refresh rejected: {}", e.getMessage());
             throw new AuthException(AuthErrorCode.INVALID_REFRESH_TOKEN);
         }
     }

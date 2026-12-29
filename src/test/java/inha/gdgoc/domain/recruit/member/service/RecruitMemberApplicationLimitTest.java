@@ -20,6 +20,7 @@ import inha.gdgoc.domain.semester.exception.SemesterErrorCode;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetails;
 import inha.gdgoc.global.util.SemesterCalculator;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -319,6 +320,7 @@ class RecruitMemberApplicationLimitTest {
         recruitMemberService.updatePayment(application.getId(), true);
 
         assertThat(roleOf(account)).isEqualTo(UserRole.MEMBER);
+        assertThat(AuditDetails.current()).isEqualTo("회비: 미납 → 납부, 역할: GUEST → MEMBER");
     }
 
     // 잘못 누른 체크를 되돌리면 권한도 함께 돌아와야 한다.

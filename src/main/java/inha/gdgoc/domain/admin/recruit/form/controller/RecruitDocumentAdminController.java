@@ -12,6 +12,7 @@ import inha.gdgoc.domain.recruit.form.dto.response.RecruitDocumentResponse;
 import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.AccessGuard.AccessCondition;
@@ -38,6 +39,7 @@ public class RecruitDocumentAdminController {
     private final RecruitDocumentService recruitDocumentService;
     private final AccessGuard accessGuard;
 
+    @AuditAction("지원서 질문 수정")
     @PutMapping("/{recruitType}/form")
     public ResponseEntity<ApiResponse<RecruitDocumentResponse<RecruitFormPayload>, Void>> saveForm(
         @AuthenticationPrincipal CustomUserDetails me,
@@ -50,6 +52,7 @@ public class RecruitDocumentAdminController {
     }
 
     /** 팀 질문은 그 팀의 LEAD 와 ORGANIZER 이상만 고친다. */
+    @AuditAction("운영진 팀별 질문 수정")
     @PutMapping("/core/form/teams/{team}")
     public ResponseEntity<ApiResponse<RecruitDocumentResponse<RecruitTeamFormPayload>, Void>> saveCoreTeamForm(
         @AuthenticationPrincipal CustomUserDetails me,
@@ -62,6 +65,7 @@ public class RecruitDocumentAdminController {
             recruitDocumentService.saveTeamForm(team, request.revision(), request.content(), me.getUserId())));
     }
 
+    @AuditAction("모집 안내 수정")
     @PutMapping("/guide")
     public ResponseEntity<ApiResponse<RecruitDocumentResponse<RecruitGuidePayload>, Void>> saveGuide(
         @AuthenticationPrincipal CustomUserDetails me,

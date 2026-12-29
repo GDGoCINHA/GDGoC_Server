@@ -5,6 +5,7 @@ import inha.gdgoc.domain.club.term.dto.ClubTermResponse;
 import inha.gdgoc.domain.club.term.dto.ClubTermUpdateRequest;
 import inha.gdgoc.domain.club.term.service.ClubTermService;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
 import inha.gdgoc.global.security.annotation.Condition;
@@ -33,6 +34,7 @@ public class ClubTermController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("소모임 기수 등록")
   @PostMapping("/api/v1/admin/club-terms")
   public ResponseEntity<ApiResponse<ClubTermResponse, Void>> create(
       @Valid @RequestBody ClubTermCreateRequest req) {
@@ -40,6 +42,7 @@ public class ClubTermController {
   }
 
   @Authorize(@Condition(atLeast = UserRole.CORE))
+  @AuditAction("소모임 기수 수정")
   @PatchMapping("/api/v1/admin/club-terms/{termId}")
   public ResponseEntity<ApiResponse<ClubTermResponse, Void>> update(
       @PathVariable Long termId, @Valid @RequestBody ClubTermUpdateRequest req) {

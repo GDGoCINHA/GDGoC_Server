@@ -56,13 +56,25 @@ public class SecurityConfig {
                 // /clubs/me·멤버·관리 경로는 여기 없다. ClubSecurityTest 가 지킨다.
                 .requestMatchers(HttpMethod.GET, "/api/v1/clubs").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/clubs/{id:[0-9]+}").permitAll()
+                // 행사장에서 로그인 없이 하는 게임. 점수 전체 삭제와 문제 등록은 여기 없다.
+                // GameSecurityTest 가 지킨다.
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/game/questions",
+                    "/api/v1/game/results",
+                    "/api/v1/game/mbti/result/stats",
+                    "/api/v1/game/bingo/boards",
+                    "/api/v1/game/bingo/boards/{teamNumber:[0-9]+}",
+                    "/api/v1/game/rythm8beat/ranking").permitAll()
+                .requestMatchers(HttpMethod.POST,
+                    "/api/v1/game/result",
+                    "/api/v1/game/mbti/result",
+                    "/api/v1/game/rythm8beat/scores").permitAll()
                 .requestMatchers(
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
                     "/swagger-ui.html",
                     "/api/v1/auth/**",
                     "/api/v1/test/**",
-                    "/api/v1/game/**",
                     "/api/v1/recruit/member/check/**",
                     "/api/v1/recruit/member/memo",
                     "/api/v1/recruit/core/period",

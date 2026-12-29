@@ -6,6 +6,7 @@ import inha.gdgoc.domain.admin.user.dto.response.UserSummaryResponse;
 import inha.gdgoc.domain.admin.user.service.UserAdminService;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
@@ -41,10 +42,6 @@ public class UserAdminController {
                     + " T(inha.gdgoc.global.security.AccessGuard$AccessCondition).of("
                     + "T(inha.gdgoc.domain.user.enums.UserRole).CORE,"
                     + " T(inha.gdgoc.domain.user.enums.TeamType).HR))";
-    private static final String LEAD_OR_HIGHER_RULE =
-            "@accessGuard.check(authentication,"
-                    + " T(inha.gdgoc.global.security.AccessGuard$AccessCondition).atLeast("
-                    + "T(inha.gdgoc.domain.user.enums.UserRole).LEAD))";
     private static final String CORE_OR_HIGHER_RULE =
             "@accessGuard.check(authentication,"
                     + " T(inha.gdgoc.global.security.AccessGuard$AccessCondition).atLeast("
@@ -54,6 +51,7 @@ public class UserAdminController {
 
     @Operation(summary = "사용자 요약 목록 조회", security = {@SecurityRequirement(name = "BearerAuth")})
     @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("유저 목록 열람")
     @GetMapping
     public ResponseEntity<ApiResponse<Page<UserSummaryResponse>, PageMeta>> list(
             @RequestParam(required = false) String q,
@@ -72,6 +70,7 @@ public class UserAdminController {
 
     @Operation(summary = "사용자 역할/팀 수정", security = {@SecurityRequirement(name = "BearerAuth")})
     @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("유저 역할·팀 변경")
     @PatchMapping("/{userId}/role-team")
     public ResponseEntity<ApiResponse<Void, Void>> updateRoleTeam(
             @AuthenticationPrincipal CustomUserDetails me,
@@ -84,6 +83,7 @@ public class UserAdminController {
 
     @Operation(summary = "사용자 역할 수정", security = {@SecurityRequirement(name = "BearerAuth")})
     @PreAuthorize(LEAD_OR_HR_RULE)
+    @AuditAction("유저 역할 변경")
     @PatchMapping("/{userId}/role")
     public ResponseEntity<ApiResponse<Void, Void>> updateUserRole(
             @AuthenticationPrincipal CustomUserDetails me,
@@ -94,14 +94,15 @@ public class UserAdminController {
         return ResponseEntity.ok(ApiResponse.ok("USER_ROLE_UPDATED"));
     }
 
-    @Operation(summary = "사용자 삭제", security = {@SecurityRequirement(name = "BearerAuth")})
-    @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @Operation(summary = "사용자 탈퇴 처리", security = {@SecurityRequirement(name = "BearerAuth")})
+    @PreAuthorize(LEAD_OR_HR_RULE)
+    @AuditAction("유저 탈퇴 처리")
     @DeleteMapping("/{userId}")
     public ResponseEntity<ApiResponse<Void, Void>> deleteUser(
             @AuthenticationPrincipal CustomUserDetails me,
             @PathVariable Long userId
     ) {
-        userAdminService.deleteUserWithRules(me, userId);
-        return ResponseEntity.ok(ApiResponse.ok("USER_DELETED"));
+        userAdminService.withdrawUserWithRules(me, userId);
+        return ResponseEntity.ok(ApiResponse.ok("USER_WITHDRAWN"));
     }
 }

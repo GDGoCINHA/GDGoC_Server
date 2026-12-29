@@ -14,6 +14,7 @@ import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditDetail;
 import inha.gdgoc.global.exception.BusinessException;
 import java.time.Instant;
 import java.util.List;
@@ -84,17 +85,24 @@ public class RecruitCoreAdminService {
         if (!isApproved(applicationId)) {
             throw new BusinessException(RecruitCoreReviewErrorCode.NOT_ENOUGH_APPROVALS);
         }
+        User applicant = application.getUser();
+        if (applicant.isWithdrawn()) {
+            throw new BusinessException(RecruitCoreReviewErrorCode.APPLICANT_WITHDRAWN);
+        }
         Instant now = Instant.now();
+        RecruitCoreResultStatus before = application.getResultStatus();
         application.accept(reviewerId, request.resultNote(), now);
 
-        User applicant = application.getUser();
+        AuditDetail.change("결과", before, application.getResultStatus());
         application.recordApplicantBefore(applicant.getUserRole(), applicant.getTeam());
         if (!UserRole.hasAtLeast(applicant.getUserRole(), UserRole.CORE)) {
+            AuditDetail.change("역할", applicant.getUserRole(), UserRole.CORE);
             applicant.changeRole(UserRole.CORE);
         }
         TeamType applicantTeam = applicant.getTeam();
         TeamType applicationTeam = TeamType.fromOrNull(application.getTeam());
         if (applicationTeam != null && (Boolean.TRUE.equals(request.overwriteTeamIfExists()) || applicantTeam == null)) {
+            AuditDetail.change("팀", applicantTeam, applicationTeam);
             applicant.changeTeam(applicationTeam);
             applicantTeam = applicationTeam;
         }
@@ -118,7 +126,9 @@ public class RecruitCoreAdminService {
             throw new BusinessException(RecruitCoreReviewErrorCode.ENOUGH_APPROVALS);
         }
         Instant now = Instant.now();
+        RecruitCoreResultStatus before = application.getResultStatus();
         application.reject(reviewerId, request.resultNote(), now);
+        AuditDetail.change("결과", before, application.getResultStatus());
         return RecruitCoreApplicationDecisionResponse.rejected(application);
     }
 

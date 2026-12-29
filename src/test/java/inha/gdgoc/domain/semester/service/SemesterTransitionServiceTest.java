@@ -7,11 +7,14 @@ import static inha.gdgoc.domain.semester.SemesterFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.BDDMockito.given;
 
 import inha.gdgoc.domain.admin.recruit.core.dto.request.RecruitCoreApplicationAcceptRequest;
 import inha.gdgoc.domain.admin.recruit.core.service.RecruitCoreAdminService;
+import inha.gdgoc.domain.auth.dto.GoogleUserInfo;
 import inha.gdgoc.domain.auth.dto.request.SignupRequest;
 import inha.gdgoc.domain.auth.service.AuthService;
+import inha.gdgoc.domain.auth.service.GoogleTokenVerifier;
 import inha.gdgoc.domain.club.club.entity.ClubTerm;
 import inha.gdgoc.domain.club.club.repository.ClubTermRepository;
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
@@ -37,6 +40,7 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
+import inha.gdgoc.global.audit.AuditDetails;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -109,6 +113,9 @@ class SemesterTransitionServiceTest {
     @MockitoBean
     private StringRedisTemplate redisTemplate;
 
+    @MockitoBean
+    private GoogleTokenVerifier googleTokenVerifier;
+
     private Long actorId;
 
     @BeforeEach
@@ -131,6 +138,8 @@ class SemesterTransitionServiceTest {
         User guest = save("0006", UserRole.GUEST, null);
 
         transition();
+
+        assertThat(AuditDetails.current()).contains("학기: ", " → ", "전환 뒤 인원: ");
 
         assertThat(List.of(member, core, lead, guest)).allSatisfy(user -> assertRole(user, UserRole.GUEST, null));
         assertRole(organizer, UserRole.ORGANIZER, TeamType.HQ);
@@ -292,6 +301,11 @@ class SemesterTransitionServiceTest {
         assertError(
             () -> transition(new Staff(core.getId(), UserRole.ORGANIZER, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
         assertError(() -> transition(valid, valid), SemesterErrorCode.INVALID_STAFF);
+
+        User withdrawn = save("0003", UserRole.MEMBER, null);
+        withdrawn.withdraw(Instant.now());
+        assertError(
+            () -> transition(new Staff(withdrawn.getId(), UserRole.LEAD, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
         assertRole(core, UserRole.CORE, TeamType.TECH);
         assertThat(currentSemesterService.current()).isEqualTo(OLD);
     }
@@ -483,10 +497,12 @@ class SemesterTransitionServiceTest {
         assertThatThrownBy(call::run).hasFieldOrPropertyWithValue("errorCode", code);
     }
 
-    private static SignupRequest signup(String key) {
+    private SignupRequest signup(String key) {
+        given(googleTokenVerifier.verify("token-" + key)).willReturn(
+            GoogleUserInfo.builder().sub("semester-" + key).email("user" + key + "@inha.edu").build());
+
         SignupRequest request = new SignupRequest();
-        request.setOauthSubject("semester-" + key);
-        request.setEmail("user" + key + "@inha.edu");
+        request.setIdToken("token-" + key);
         request.setName("사용자" + key);
         request.setStudentId("1220" + key);
         request.setMajor("컴퓨터공학과");

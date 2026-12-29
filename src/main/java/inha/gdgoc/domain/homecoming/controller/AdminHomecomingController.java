@@ -14,6 +14,7 @@ import inha.gdgoc.domain.homecoming.enums.HomecomingStatus;
 import inha.gdgoc.domain.homecoming.service.HomecomingAdminService;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.security.annotation.Authorize;
@@ -53,6 +54,7 @@ public class AdminHomecomingController {
 
   private final HomecomingAdminService adminService;
 
+  @AuditAction("홈커밍 신청자 목록 열람")
   @GetMapping("/applications")
   public ResponseEntity<ApiResponse<List<HomecomingApplicationResponse>, Void>> list(
       @RequestParam(required = false) HomecomingStatus status,
@@ -60,11 +62,13 @@ public class AdminHomecomingController {
     return ResponseEntity.ok(ApiResponse.ok(APPLICATIONS_RETRIEVED, adminService.list(status, attendType)));
   }
 
+  @AuditAction("홈커밍 신청 열람")
   @GetMapping("/applications/{id:[0-9]+}")
   public ResponseEntity<ApiResponse<HomecomingApplicationResponse, Void>> get(@PathVariable Long id) {
     return ResponseEntity.ok(ApiResponse.ok(APPLICATION_RETRIEVED, adminService.get(id)));
   }
 
+  @AuditAction("홈커밍 신청 수정")
   @PatchMapping("/applications/{id:[0-9]+}")
   public ResponseEntity<ApiResponse<HomecomingApplicationResponse, Void>> update(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -74,6 +78,7 @@ public class AdminHomecomingController {
         ApiResponse.ok(APPLICATION_UPDATED, adminService.update(id, req, me.getUserId())));
   }
 
+  @AuditAction("홈커밍 신청 취소")
   @PostMapping("/applications/{id:[0-9]+}/cancel")
   public ResponseEntity<ApiResponse<Void, Void>> cancel(
       @AuthenticationPrincipal CustomUserDetails me,
@@ -89,22 +94,26 @@ public class AdminHomecomingController {
   }
 
   /** 파일 응답이라 ApiResponse 로 감싸지 않는다. */
+  @AuditAction("홈커밍 명찰 다운로드")
   @GetMapping("/export/nametags")
   public ResponseEntity<byte[]> exportNametags() {
     return csv(adminService.exportNametags(), "홈커밍데이_명찰.csv");
   }
 
+  @AuditAction("홈커밍 신청자 다운로드")
   @GetMapping("/export/applications")
   public ResponseEntity<byte[]> exportApplications() {
     return csv(adminService.exportApplications(), "홈커밍데이_신청명단.csv");
   }
 
+  @AuditAction("홈커밍 동의 내역 열람")
   @GetMapping("/consents")
   public ResponseEntity<ApiResponse<List<HomecomingConsentEntryResponse>, Void>> consents(
       @RequestParam ConsentPurpose purpose, @RequestParam(required = false) ConsentState state) {
     return ResponseEntity.ok(ApiResponse.ok(CONSENTS_RETRIEVED, adminService.consents(purpose, state)));
   }
 
+  @AuditAction("홈커밍 동의 철회")
   @PostMapping("/applications/{id:[0-9]+}/consents/{purpose}/withdraw")
   public ResponseEntity<ApiResponse<Void, Void>> withdrawConsent(
       @AuthenticationPrincipal CustomUserDetails me,

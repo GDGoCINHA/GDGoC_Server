@@ -11,6 +11,7 @@ import inha.gdgoc.domain.semester.service.SemesterQueryService;
 import inha.gdgoc.domain.semester.service.SemesterTransitionService;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.dto.response.PageMeta;
@@ -54,6 +55,7 @@ public class SemesterAdminController {
             ApiResponse.ok(SemesterMessage.SEMESTER_LIST_RETRIEVED, semesterQueryService.findAll()));
     }
 
+    @AuditAction("학기 명단 열람")
     @GetMapping("/{code}/roster")
     public ResponseEntity<ApiResponse<List<SemesterRosterResponse>, PageMeta>> roster(
         @AuthenticationPrincipal CustomUserDetails me,
@@ -74,6 +76,7 @@ public class SemesterAdminController {
     }
 
     @Authorize(@Condition(atLeast = UserRole.ORGANIZER))
+    @AuditAction("학기 전환 미리보기 열람")
     @GetMapping("/transition/preview")
     public ResponseEntity<ApiResponse<SemesterTransitionPreviewResponse, Void>> preview() {
         return ResponseEntity.ok(
@@ -81,6 +84,7 @@ public class SemesterAdminController {
     }
 
     @Authorize(@Condition(atLeast = UserRole.ORGANIZER))
+    @AuditAction("학기 전환")
     @PostMapping("/transition")
     public ResponseEntity<ApiResponse<SemesterTransitionResponse, Void>> transition(
         @AuthenticationPrincipal CustomUserDetails me,

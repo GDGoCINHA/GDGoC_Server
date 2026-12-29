@@ -71,6 +71,8 @@ jwt:
   googleIssuer: test-google-issuer
   secretKey: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
   selfIssuer: test-self-issuer
+  audience: test-audience
+  accessTokenValidity: 3600000
 
 logging:
   level:

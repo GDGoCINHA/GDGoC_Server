@@ -29,6 +29,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,6 +42,8 @@ import java.util.List;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
 public class User extends BaseEntity {
+
+    public static final String WITHDRAWN_NAME = "탈퇴한 사용자";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -89,6 +92,9 @@ public class User extends BaseEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "careers")
     private Careers careers;
+
+    @Column(name = "withdrawn_at")
+    private Instant withdrawnAt;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Study> studies = new ArrayList<>();
@@ -148,6 +154,31 @@ public class User extends BaseEntity {
 
     public void updateImage(String image) {
         this.image = image;
+    }
+
+    /**
+     * 개인정보를 지우고 탈퇴로 표시한다. 글·출석이 이 행을 참조하므로 행은 남긴다.
+     *
+     * <p>구글 식별자·학번·전화번호를 비워 두는 대신 바꿔 적는 것은 같은 사람이 다시 가입할 수 있게 하려는 것이다.
+     */
+    public void withdraw(Instant now) {
+        String placeholder = "withdrawn-" + id;
+        this.name = WITHDRAWN_NAME;
+        this.oauthSubject = placeholder;
+        this.email = placeholder;
+        this.studentId = placeholder;
+        this.phoneNumber = placeholder;
+        this.major = "";
+        this.image = null;
+        this.social = new SocialUrls();
+        this.careers = new Careers();
+        this.userRole = UserRole.GUEST;
+        this.team = null;
+        this.withdrawnAt = now;
+    }
+
+    public boolean isWithdrawn() {
+        return withdrawnAt != null;
     }
 
     public enum MembershipStatus { PENDING, APPROVED, REJECTED }

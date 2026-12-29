@@ -2,6 +2,8 @@ package inha.gdgoc.domain.eventapplication.service;
 
 import static inha.gdgoc.domain.eventapplication.exception.EventApplicationErrorCode.*;
 
+import inha.gdgoc.domain.board.event.entity.EventBoard;
+import inha.gdgoc.domain.board.event.repository.EventBoardRepository;
 import inha.gdgoc.domain.eventapplication.dto.request.AnonymousApplicationRequest;
 import inha.gdgoc.domain.eventapplication.dto.request.EventApplicationSubmitRequest;
 import inha.gdgoc.domain.eventapplication.dto.response.EventFormPublicResponse;
@@ -47,6 +49,7 @@ public class EventApplicationService {
 
   private final EventApplicationFormRepository formRepository;
   private final EventApplicationRepository applicationRepository;
+  private final EventBoardRepository eventBoardRepository;
   private final UserRepository userRepository;
   private final AnswerValidator answerValidator;
   private final AnswerCodec answerCodec;
@@ -57,6 +60,7 @@ public class EventApplicationService {
   public EventApplicationService(
       EventApplicationFormRepository formRepository,
       EventApplicationRepository applicationRepository,
+      EventBoardRepository eventBoardRepository,
       UserRepository userRepository,
       AnswerValidator answerValidator,
       AnswerCodec answerCodec,
@@ -64,6 +68,7 @@ public class EventApplicationService {
     this(
         formRepository,
         applicationRepository,
+        eventBoardRepository,
         userRepository,
         answerValidator,
         answerCodec,
@@ -75,6 +80,7 @@ public class EventApplicationService {
   public EventApplicationService(
       EventApplicationFormRepository formRepository,
       EventApplicationRepository applicationRepository,
+      EventBoardRepository eventBoardRepository,
       UserRepository userRepository,
       AnswerValidator answerValidator,
       AnswerCodec answerCodec,
@@ -82,6 +88,7 @@ public class EventApplicationService {
       Clock clock) {
     this.formRepository = formRepository;
     this.applicationRepository = applicationRepository;
+    this.eventBoardRepository = eventBoardRepository;
     this.userRepository = userRepository;
     this.answerValidator = answerValidator;
     this.answerCodec = answerCodec;
@@ -91,6 +98,7 @@ public class EventApplicationService {
 
   /** userId·role 이 null 이면 로그인하지 않은 사람이 보는 폼이다. */
   public EventFormPublicResponse getForm(Long eventBoardId, Long userId, UserRole role) {
+    requireVisibleBoard(eventBoardId);
     EventApplicationForm form = findForm(eventBoardId);
     long applied = countApplied(form);
 
@@ -116,6 +124,7 @@ public class EventApplicationService {
 
   @Transactional
   public void apply(Long eventBoardId, EventApplicationSubmitRequest req, Long userId, UserRole role) {
+    requireVisibleBoard(eventBoardId);
     EventApplicationForm form = lockPublishedForm(eventBoardId);
 
     EventApplication existing =
@@ -170,6 +179,7 @@ public class EventApplicationService {
    */
   @Transactional
   public void applyAnonymously(Long eventBoardId, AnonymousApplicationRequest req) {
+    requireVisibleBoard(eventBoardId);
     EventApplicationForm form = lockPublishedForm(eventBoardId);
 
     long applied = countApplied(form);
@@ -282,6 +292,19 @@ public class EventApplicationService {
       }
     }
     return submitted;
+  }
+
+  /**
+   * 지웠거나 비공개인 행사는 신청을 받지 않는 행사로 다룬다.
+   *
+   * <p>폼은 게시글과 따로 저장돼 글이 휴지통에 들어가도 남는다. 확인하지 않으면 링크를 가진 사람이 계속 신청한다. 취소와 내 활동 이력은 여기를 거치지
+   * 않는다 — 이미 낸 신청은 글이 사라져도 다룰 수 있어야 한다.
+   */
+  private void requireVisibleBoard(Long eventBoardId) {
+    eventBoardRepository
+        .findById(eventBoardId)
+        .filter(EventBoard::isPublished)
+        .orElseThrow(() -> new BusinessException(FORM_NOT_FOUND));
   }
 
   /** 정원을 세기 전에 폼을 잠근다. 잠그지 않으면 동시 신청이 정원을 넘기고, 학번 중복 확인도 뚫린다. */

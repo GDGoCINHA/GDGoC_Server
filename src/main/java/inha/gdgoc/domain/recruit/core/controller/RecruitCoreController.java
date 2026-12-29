@@ -8,6 +8,7 @@ import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreMyApplicationRespo
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCorePeriodResponse;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCorePrefillResponse;
 import inha.gdgoc.domain.recruit.core.service.RecruitCoreApplicationService;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -97,6 +98,7 @@ public class RecruitCoreController {
         security = {@SecurityRequirement(name = "BearerAuth")}
     )
     @PreAuthorize("isAuthenticated()")
+    @AuditAction("운영진 지원서 열람")
     @GetMapping("/applications/{applicationId}")
     public ResponseEntity<RecruitCoreApplicantDetailResponse> getApplication(
         @AuthenticationPrincipal CustomUserDetails me,

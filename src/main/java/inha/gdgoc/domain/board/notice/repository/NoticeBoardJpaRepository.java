@@ -19,4 +19,8 @@ public interface NoticeBoardJpaRepository extends JpaRepository<NoticeBoard, Lon
   @Modifying
   @Query("UPDATE NoticeBoard n SET n.viewCount = n.viewCount + 1 WHERE n.id = :id")
   void increaseViewCount(@Param("id") Long id);
+
+  @Modifying
+  @Query("UPDATE NoticeBoard b SET b.authorName = :authorName WHERE b.authorId = :authorId")
+  void renameAuthor(@Param("authorId") Long authorId, @Param("authorName") String authorName);
 }

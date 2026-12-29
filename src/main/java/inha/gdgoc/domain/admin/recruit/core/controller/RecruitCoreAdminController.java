@@ -10,6 +10,7 @@ import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicantDetailRes
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.user.enums.TeamType;
+import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,7 @@ public class RecruitCoreAdminController {
     private final RecruitCoreAdminService adminService;
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @AuditAction("운영진 지원서 목록 열람")
     @GetMapping
     public RecruitCoreApplicationPageResponse list(
         @RequestParam String session,
@@ -66,6 +68,7 @@ public class RecruitCoreAdminController {
     }
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @AuditAction("운영진 지원서 열람")
     @GetMapping("/{applicationId}")
     public ResponseEntity<RecruitCoreApplicantDetailResponse> detail(
         @AuthenticationPrincipal CustomUserDetails reviewer,
@@ -75,6 +78,7 @@ public class RecruitCoreAdminController {
     }
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @AuditAction("운영진 지원 합격 처리")
     @PostMapping("/{applicationId}/accept")
     public ResponseEntity<RecruitCoreApplicationDecisionResponse> accept(
         @AuthenticationPrincipal CustomUserDetails reviewer,
@@ -87,6 +91,7 @@ public class RecruitCoreAdminController {
     }
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @AuditAction("운영진 지원 불합격 처리")
     @PostMapping("/{applicationId}/reject")
     public ResponseEntity<RecruitCoreApplicationDecisionResponse> reject(
         @AuthenticationPrincipal CustomUserDetails reviewer,
