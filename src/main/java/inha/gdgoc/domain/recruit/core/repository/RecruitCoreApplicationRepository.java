@@ -21,6 +21,16 @@ public interface RecruitCoreApplicationRepository extends JpaRepository<RecruitC
     java.util.List<RecruitCoreApplication> findAllWithUser(
         @Param("session") String session, @Param("status") RecruitCoreResultStatus status);
 
+    java.util.List<RecruitCoreApplication> findAllByUserIdAndResultStatus(Long userId, RecruitCoreResultStatus status);
+
+    /** 이메일(소문자)이나 학번이 같은 지원서. 학번만 같은 사람은 호출한 쪽에서 이름까지 확인한다. */
+    @Query("select a from RecruitCoreApplication a where a.resultStatus = :status "
+        + "and (lower(a.email) in :emails or a.studentId in :studentIds)")
+    java.util.List<RecruitCoreApplication> findAllByPeople(
+        @Param("emails") java.util.Collection<String> emails,
+        @Param("studentIds") java.util.Collection<String> studentIds,
+        @Param("status") RecruitCoreResultStatus status);
+
     long countBySessionAndResultStatusIn(String session, java.util.Collection<RecruitCoreResultStatus> statuses);
 
     java.util.Optional<RecruitCoreApplication> findByIdAndUserId(Long id, Long userId);

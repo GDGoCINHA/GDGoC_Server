@@ -9,8 +9,8 @@ import inha.gdgoc.domain.core.attendance.enums.AttendanceStatus;
 import inha.gdgoc.domain.core.attendance.repository.AttendanceRecordRepository;
 import inha.gdgoc.domain.core.attendance.repository.MeetingRepository;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
-import inha.gdgoc.domain.semester.repository.SemesterRosterRepository;
 import inha.gdgoc.domain.semester.service.CurrentSemesterService;
+import inha.gdgoc.domain.semester.service.SemesterQueryService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -33,8 +33,8 @@ public class CoreAttendanceService {
     private final MeetingRepository meetingRepository;
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final UserRepository userRepository;
-    private final SemesterRosterRepository semesterRosterRepository;
     private final CurrentSemesterService currentSemesterService;
+    private final SemesterQueryService semesterQueryService;
 
     /* ===================== Meetings (dates) ===================== */
 
@@ -389,26 +389,15 @@ public class CoreAttendanceService {
      * 그 학기의 운영진. 팀이 없는 사람은 빼고 이름순으로 준다.
      *
      * <p>지난 학기는 보존한 명단에서 읽는다. 지금 역할로 그리면 강등된 사람이 옛 출석부에서 사라진다.
-     * 전환 체계가 생기기 전 학기는 자기 명단이 없으므로, 그 뒤 가장 가까운 명단을 쓴다.
      */
     private List<Staff> staffOf(AdmissionSemester semester, TeamType teamOrNull) {
-        return rosterSemesterFor(semester)
-                .map(found -> semesterRosterRepository.findAllBySemesterAndRoleIn(found, STAFF_ROLES).stream()
-                        .map(r -> new Staff(r.getUserId(), r.getName(), r.getTeam())))
+        return semesterQueryService.findPastRoster(semester, STAFF_ROLES)
+                .map(roster -> roster.stream().map(r -> new Staff(r.userId(), r.name(), r.team())))
                 .orElseGet(() -> userRepository.findByUserRoleIn(STAFF_ROLES).stream()
                         .map(u -> new Staff(u.getId(), u.getName(), u.getTeam())))
                 .filter(s -> s.team() != null && (teamOrNull == null || s.team() == teamOrNull))
                 .sorted(Comparator.comparing(Staff::name))
                 .toList();
-    }
-
-    private Optional<AdmissionSemester> rosterSemesterFor(AdmissionSemester semester) {
-        if (!currentSemesterService.isClosed(semester)) {
-            return Optional.empty();
-        }
-        return semesterRosterRepository.findSemesters().stream()
-                .filter(candidate -> !candidate.isBefore(semester))
-                .min(Comparator.naturalOrder());
     }
 
     /**

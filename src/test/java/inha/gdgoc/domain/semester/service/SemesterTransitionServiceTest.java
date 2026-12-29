@@ -311,6 +311,30 @@ class SemesterTransitionServiceTest {
             SemesterErrorCode.INVALID_NEXT_SEMESTER);
     }
 
+    @Test
+    void 다음_학기에도_같은_절차로_다시_전환할_수_있다() {
+        User returning = save("0001", UserRole.MEMBER, null);
+        User staff = save("0002", UserRole.GUEST, null);
+        accept(staff);
+        transition();
+        reload(returning).changeRole(UserRole.MEMBER);
+
+        transitionService.transition(
+            new SemesterTransitionRequest(NEW, AdmissionSemester.Y27_2, List.of(), List.of()), actorId);
+
+        assertRole(returning, UserRole.GUEST, null);
+        assertRole(staff, UserRole.GUEST, null);
+        assertThat(currentSemesterService.current()).isEqualTo(AdmissionSemester.Y27_2);
+        assertThat(clubTermRepository.findTopByClosedAtIsNullOrderByIdDesc().orElseThrow().getName())
+            .isEqualTo("2027-2학기");
+        assertThat(rosterRepository.findAll())
+            .extracting(SemesterRoster::getSemester, SemesterRoster::getUserId, SemesterRoster::getRole)
+            .containsExactlyInAnyOrder(
+                tuple(OLD, returning.getId(), UserRole.MEMBER),
+                tuple(NEW, returning.getId(), UserRole.MEMBER),
+                tuple(NEW, staff.getId(), UserRole.CORE));
+    }
+
     // 전환 전에는 26-2 납부자가 로그인할 때마다 MEMBER 로 되돌아갔다. 강등이 풀리면 안 된다.
     @Test
     void 전환_뒤에는_지난_학기_납부로_승격되지_않고_새_학기_납부로만_승격된다() {

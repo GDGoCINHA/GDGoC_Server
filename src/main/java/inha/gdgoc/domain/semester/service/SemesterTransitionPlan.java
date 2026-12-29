@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -65,7 +64,7 @@ final class SemesterTransitionPlan {
         if (isEffectivelyAccepted(user)) {
             TeamType team = user.getTeam() != null
                 ? user.getTeam()
-                : teamOf(acceptedByUserId.get(user.getId()));
+                : TeamType.fromOrNull(acceptedByUserId.get(user.getId()).getTeam());
             return new Assignment(UserRole.CORE, team);
         }
         return Assignment.GUEST;
@@ -124,14 +123,6 @@ final class SemesterTransitionPlan {
             && UserRole.hasAtLeast(user.getUserRole(), UserRole.CORE);
     }
 
-    private static TeamType teamOf(RecruitCoreApplication application) {
-        try {
-            return TeamType.from(application.getTeam());
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-    }
-
     /** 지원서의 계정을 찾는다. 내 지원서 조회(RecruitMemberService)와 같은 기준이다. */
     private static final class AccountFinder {
 
@@ -140,24 +131,15 @@ final class SemesterTransitionPlan {
 
         private AccountFinder(List<User> users) {
             for (User user : users) {
-                byEmail.putIfAbsent(emailKey(user.getEmail()), user);
-                byStudent.putIfAbsent(studentKey(user.getStudentId(), user.getName()), user);
+                byEmail.putIfAbsent(PersonKeys.email(user.getEmail()), user);
+                byStudent.putIfAbsent(PersonKeys.student(user.getStudentId(), user.getName()), user);
             }
         }
 
         private Optional<User> find(RecruitMember application) {
-            return Optional.ofNullable(byEmail.get(emailKey(application.getEmail())))
+            return Optional.ofNullable(byEmail.get(PersonKeys.email(application.getEmail())))
                 .or(() -> Optional.ofNullable(
-                    byStudent.get(studentKey(application.getStudentId(), application.getName()))));
-        }
-
-        private static String emailKey(String email) {
-            return email.trim().toLowerCase(Locale.ROOT);
-        }
-
-        /** 학번만 같으면 오타로 남의 계정에 이어질 수 있어 이름까지 본다. */
-        private static String studentKey(String studentId, String name) {
-            return studentId.trim() + "/" + name.replaceAll("\\s+", "");
+                    byStudent.get(PersonKeys.student(application.getStudentId(), application.getName()))));
         }
     }
 }

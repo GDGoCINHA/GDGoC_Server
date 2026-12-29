@@ -32,7 +32,9 @@ import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryResponse;
+import inha.gdgoc.domain.semester.dto.response.CurrentSemesterResponse;
 import inha.gdgoc.domain.semester.exception.SemesterErrorCode;
+import inha.gdgoc.domain.semester.service.ActivitySemesterService;
 import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.global.util.MajorNormalizer;
 import java.util.HashMap;
@@ -61,6 +63,7 @@ public class RecruitMemberService {
     private final AnswerRepository answerRepository;
     private final ObjectMapper objectMapper;
     private final CurrentSemesterService currentSemesterService;
+    private final ActivitySemesterService activitySemesterService;
     private final S3Service s3Service;
     private final MajorNormalizer majorNormalizer;
 
@@ -415,9 +418,13 @@ public class RecruitMemberService {
             boolean canViewArchived
     ) {
         AdmissionSemester current = currentSemesterService.current();
-        return searchMembers(name, admissionSemester, pageable)
-                .map(member -> RecruitMemberSummaryResponse.from(
-                        member, canViewArchived || !member.getAdmissionSemester().isBefore(current)));
+        Page<RecruitMember> members = searchMembers(name, admissionSemester, pageable);
+        Map<Long, List<CurrentSemesterResponse>> previousSemesters =
+                activitySemesterService.findPrevious(members.getContent());
+        return members.map(member -> RecruitMemberSummaryResponse.from(
+                member,
+                canViewArchived || !member.getAdmissionSemester().isBefore(current),
+                previousSemesters.get(member.getId())));
     }
 
     private String normalizePhoneNumber(String phoneNumber) {
