@@ -73,6 +73,7 @@ public class ClubAttendanceService {
         clubActivityRepository
             .findById(activityId)
             .orElseThrow(() -> new BusinessException(ClubActivityErrorCode.ACTIVITY_NOT_FOUND));
+    clubAccessService.getEditableClub(activity.getClub().getId());
     ClubActivityAttendance mine =
         clubActivityAttendanceRepository
             .findByActivityIdAndUserId(activityId, userId)

@@ -1,8 +1,11 @@
 package inha.gdgoc.domain.recruit.member.entity;
 
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -40,4 +43,9 @@ public class RecruitMemberMemo extends BaseEntity {
 
     @Column(name = "freshman_memo_agreement", nullable = false)
     private Boolean freshmanMemoAgreement;
+
+    /** 어느 학기 모집을 기다리는 신청인가. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "semester", nullable = false, length = 10)
+    private AdmissionSemester semester;
 }

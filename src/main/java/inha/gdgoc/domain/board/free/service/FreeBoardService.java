@@ -1,5 +1,6 @@
 package inha.gdgoc.domain.board.free.service;
 
+import inha.gdgoc.domain.board.common.dto.WrittenSemesterResponse;
 import inha.gdgoc.domain.board.common.enums.SearchType;
 import inha.gdgoc.domain.board.common.service.AttachmentPolicy;
 import inha.gdgoc.domain.board.free.dto.request.FreeBoardCreateRequest;
@@ -9,6 +10,8 @@ import inha.gdgoc.domain.board.free.dto.response.FreeBoardDetailResponse;
 import inha.gdgoc.domain.board.free.dto.response.FreeBoardSummaryResponse;
 import inha.gdgoc.domain.board.free.entity.FreeBoard;
 import inha.gdgoc.domain.board.free.repository.FreeBoardRepository;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
+import inha.gdgoc.domain.semester.service.SemesterTimeline;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
@@ -28,12 +31,14 @@ public class FreeBoardService {
   private final FreeBoardRepository freeBoardRepository;
   private final UserRepository userRepository;
   private final AttachmentPolicy attachmentPolicy;
+  private final CurrentSemesterService currentSemesterService;
 
   public Page<FreeBoardSummaryResponse> listPosts(
       int page, int size, SearchType searchType, String keyword) {
+    SemesterTimeline timeline = currentSemesterService.timeline();
     return freeBoardRepository
         .findVisiblePosts(searchType, keyword, PageRequest.of(page, size))
-        .map(this::toSummaryResponse);
+        .map(post -> toSummaryResponse(post, timeline));
   }
 
   /**
@@ -132,6 +137,9 @@ public class FreeBoardService {
    *
    * <p>공지와 규칙이 같지만 뜻이 다르다. 공지는 CORE 이상만 글을 쓸 수 있어 '작성자'가 곧 운영진이고, 자유게시판은
    * MEMBER 도 쓸 수 있어 이 검사가 회원끼리의 경계가 된다.
+   *
+   * <p>컨트롤러는 역할을 거르지 않는다. 학기가 바뀌어 GUEST 가 된 작성자도 자기 글을 고칠 수 있어야 해서, 여기가
+   * 유일한 경계다.
    */
   private void requireAuthorOrOrganizer(FreeBoard post, Long userId, UserRole userRole) {
     if (UserRole.hasAtLeast(userRole, UserRole.ORGANIZER)) return;
@@ -150,12 +158,13 @@ public class FreeBoardService {
         post.getDeletedAt());
   }
 
-  private FreeBoardSummaryResponse toSummaryResponse(FreeBoard post) {
+  private FreeBoardSummaryResponse toSummaryResponse(FreeBoard post, SemesterTimeline timeline) {
     return new FreeBoardSummaryResponse(
         post.getId(),
         post.getTitle(),
         post.getAuthorName(),
         post.getViewCount(),
+        WrittenSemesterResponse.of(timeline, post.getCreatedAt()),
         post.getCreatedAt());
   }
 
@@ -168,6 +177,7 @@ public class FreeBoardService {
         post.getAuthorName(),
         viewCount,
         attachmentPolicy.toResponses(post.getAttachments()),
+        WrittenSemesterResponse.of(currentSemesterService.timeline(), post.getCreatedAt()),
         post.getCreatedAt(),
         post.getUpdatedAt());
   }

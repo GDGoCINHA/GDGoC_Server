@@ -7,6 +7,8 @@ import inha.gdgoc.domain.board.notice.entity.PinnedNotice;
 import inha.gdgoc.domain.board.notice.exception.NoticeErrorCode;
 import inha.gdgoc.domain.board.notice.repository.NoticeBoardRepository;
 import inha.gdgoc.domain.board.notice.repository.PinnedNoticeRepository;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
+import inha.gdgoc.domain.semester.service.SemesterTimeline;
 import inha.gdgoc.global.exception.BusinessException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -33,10 +35,12 @@ public class PinnedNoticeService {
   private final PinnedNoticeRepository pinnedNoticeRepository;
   private final NoticeBoardRepository noticeBoardRepository;
   private final NoticeBoardService noticeBoardService;
+  private final CurrentSemesterService currentSemesterService;
 
   public List<NoticeSummaryResponse> getPinned() {
+    SemesterTimeline timeline = currentSemesterService.timeline();
     return pinnedNoticeRepository.findAllOrdered().stream()
-        .map(p -> noticeBoardService.toSummaryResponse(p.getNoticeBoard()))
+        .map(p -> noticeBoardService.toSummaryResponse(p.getNoticeBoard(), timeline))
         .toList();
   }
 

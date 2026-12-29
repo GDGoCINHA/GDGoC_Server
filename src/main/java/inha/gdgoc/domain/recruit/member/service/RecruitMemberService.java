@@ -31,7 +31,9 @@ import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
-import inha.gdgoc.global.util.SemesterCalculator;
+import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryResponse;
+import inha.gdgoc.domain.semester.exception.SemesterErrorCode;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.global.util.MajorNormalizer;
 import java.util.HashMap;
 import java.util.List;
@@ -58,7 +60,7 @@ public class RecruitMemberService {
     private final UserRepository userRepository;
     private final AnswerRepository answerRepository;
     private final ObjectMapper objectMapper;
-    private final SemesterCalculator semesterCalculator;
+    private final CurrentSemesterService currentSemesterService;
     private final S3Service s3Service;
     private final MajorNormalizer majorNormalizer;
 
@@ -107,7 +109,7 @@ public class RecruitMemberService {
         }
         validateProofFileKey(answers, userId);
 
-        AdmissionSemester semester = semesterCalculator.currentSemester();
+        AdmissionSemester semester = currentSemesterService.current();
         validateInhaEmail(memberRequest);
         validateNotAppliedThisSemester(memberRequest, semester);
 
@@ -172,24 +174,28 @@ public class RecruitMemberService {
         return new PresignedUploadResponse(presignedUpload.key(), presignedUpload.uploadUrl());
     }
 
+    /** 모집 알림 신청. 중복은 같은 학기 모집 안에서만 본다 — 지난 학기 부원도 다음 모집 알림을 받을 수 있다. */
     @Transactional
     public void addRecruitMemberMemo(RecruitMemberMemoRequest recruitMemberMemoRequest) {
         String cleanPhone = normalizePhoneNumber(recruitMemberMemoRequest.getPhoneNumber());
-        boolean alreadyApplied = recruitMemberRepository.existsByPhoneNumber(cleanPhone);
-        boolean alreadyMemoRequested = recruitMemberMemoRepository.existsByPhoneNumber(cleanPhone);
+        AdmissionSemester semester = currentSemesterService.upcomingRecruitment();
+        boolean alreadyApplied =
+                recruitMemberRepository.existsByPhoneNumberAndAdmissionSemester(cleanPhone, semester);
+        boolean alreadyMemoRequested =
+                recruitMemberMemoRepository.existsByPhoneNumberAndSemester(cleanPhone, semester);
 
         if (alreadyApplied || alreadyMemoRequested) {
             throw new RecruitMemberException(RECRUIT_MEMBER_ALREADY_APPLIED);
         }
 
-        recruitMemberMemoRepository.save(recruitMemberMemoRequest.toEntity());
+        recruitMemberMemoRepository.save(recruitMemberMemoRequest.toEntity(semester));
     }
 
     // 중복 확인 3종은 전부 이번 학기만 본다. 전역으로 보면 지난 학기 지원자가
     // 「중복입니다」에 걸려 이번 학기 지원을 시작조차 못 한다.
     public CheckStudentIdResponse isRegisteredStudentId(String studentId) {
         boolean exists = recruitMemberRepository.existsByStudentIdAndAdmissionSemester(
-                studentId, semesterCalculator.currentSemester());
+                studentId, currentSemesterService.current());
 
         return new CheckStudentIdResponse(exists);
     }
@@ -197,21 +203,25 @@ public class RecruitMemberService {
     public CheckPhoneNumberResponse isRegisteredPhoneNumber(String phoneNumber) {
         String cleanPhone = normalizePhoneNumber(phoneNumber);
         boolean exists = recruitMemberRepository.existsByPhoneNumberAndAdmissionSemester(
-                cleanPhone, semesterCalculator.currentSemester());
+                cleanPhone, currentSemesterService.current());
 
         return new CheckPhoneNumberResponse(exists);
     }
 
     public CheckEmailResponse isRegisteredEmail(String email) {
         boolean exists = recruitMemberRepository.existsByEmailIgnoreCaseAndAdmissionSemester(
-                email.trim(), semesterCalculator.currentSemester());
+                email.trim(), currentSemesterService.current());
 
         return new CheckEmailResponse(exists);
     }
 
-    public SpecifiedMemberResponse findSpecifiedMember(Long id) {
+    /** @param canViewArchived 지난 학기 지원서까지 볼 수 있는 사람인가 (LEAD 이상 또는 HR팀) */
+    public SpecifiedMemberResponse findSpecifiedMember(Long id, boolean canViewArchived) {
         RecruitMember member = recruitMemberRepository.findById(id)
                 .orElseThrow(() -> new RecruitMemberException(RECRUIT_MEMBER_NOT_FOUND));
+        if (!canViewArchived && currentSemesterService.isClosed(member.getAdmissionSemester())) {
+            throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
+        }
 
         return toSpecifiedMemberResponse(member);
     }
@@ -226,7 +236,7 @@ public class RecruitMemberService {
     public SpecifiedMemberResponse findMyApplication(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
-        AdmissionSemester semester = semesterCalculator.currentSemester();
+        AdmissionSemester semester = currentSemesterService.current();
         RecruitMember member = recruitMemberRepository
                 .findByEmailIgnoreCaseAndAdmissionSemester(user.getEmail().trim(), semester)
                 .or(() -> findByAccountStudentId(user, semester))
@@ -324,8 +334,12 @@ public class RecruitMemberService {
 
     @Transactional
     public void updatePayment(Long memberId, boolean isPayed) {
+        AdmissionSemester current = currentSemesterService.lockCurrent();
         RecruitMember m = recruitMemberRepository.findById(memberId)
                 .orElseThrow(() -> new RecruitMemberException(RECRUIT_MEMBER_NOT_FOUND));
+        if (m.getAdmissionSemester().isBefore(current)) {
+            throw new BusinessException(SemesterErrorCode.SEMESTER_CLOSED);
+        }
 
         if (Boolean.TRUE.equals(m.getIsPayed()) == isPayed) return;
 
@@ -345,14 +359,8 @@ public class RecruitMemberService {
      * <p><b>올릴 때는 GUEST 만, 내릴 때는 MEMBER 만</b> 건드린다. CORE 이상은 회비와 무관하게 임명된
      * 자리라, 잘못 누른 체크 한 번으로 운영진이 GUEST 로 떨어지면 안 된다. GUEST·MEMBER 는 팀을 갖지
      * 않으므로(isTeamAssignableRole 은 CORE·LEAD 만) 팀은 건드릴 것이 없다.
-     *
-     * <p>지난 학기 지원서의 입금 체크로 이번 학기 권한이 움직여서는 안 되므로 학기를 먼저 본다.
      */
     private void syncRoleWithPayment(RecruitMember application, boolean isPayed) {
-        if (application.getAdmissionSemester() != semesterCalculator.currentSemester()) {
-            return;
-        }
-
         String email = application.getEmail();
         if (email == null || email.isBlank()) {
             return;
@@ -394,6 +402,22 @@ public class RecruitMemberService {
         }
 
         return recruitMemberRepository.findAll(spec, pageable);
+    }
+
+    /**
+     * 목록 화면용 조회. 지난 학기 지원자의 전화번호는 {@code canViewArchived} 인 사람에게만 준다.
+     */
+    @Transactional(readOnly = true)
+    public Page<RecruitMemberSummaryResponse> searchSummaries(
+            String name,
+            AdmissionSemester admissionSemester,
+            Pageable pageable,
+            boolean canViewArchived
+    ) {
+        AdmissionSemester current = currentSemesterService.current();
+        return searchMembers(name, admissionSemester, pageable)
+                .map(member -> RecruitMemberSummaryResponse.from(
+                        member, canViewArchived || !member.getAdmissionSemester().isBefore(current)));
     }
 
     private String normalizePhoneNumber(String phoneNumber) {

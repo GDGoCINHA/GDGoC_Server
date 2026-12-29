@@ -2,6 +2,7 @@ package inha.gdgoc.domain.recruit.member.repository;
 
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -23,8 +24,7 @@ public interface RecruitMemberRepository
 
     boolean existsByEmailIgnoreCaseAndAdmissionSemester(String email, AdmissionSemester admissionSemester);
 
-    /** 부원 지원 알림(메모) 신청에서 쓴다. 그쪽은 학기 개념 없이 「이미 지원한 사람인가」만 본다. */
-    boolean existsByPhoneNumber(String phoneNumber);
+    List<RecruitMember> findAllByAdmissionSemesterAndIsPayedTrueOrderById(AdmissionSemester admissionSemester);
 
     /**
      * 마이페이지에서 본인의 <b>이번 학기</b> 지원서를 찾을 때 쓴다.

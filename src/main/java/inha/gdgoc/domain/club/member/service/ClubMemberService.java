@@ -50,7 +50,7 @@ public class ClubMemberService {
 
   @Transactional
   public void apply(Long clubId, Long userId, String message) {
-    Club club = clubAccessService.getClub(clubId);
+    Club club = clubAccessService.getEditableClub(clubId);
     if (!club.isRecruiting()) {
       throw new BusinessException(ClubErrorCode.NOT_RECRUITING);
     }
@@ -63,7 +63,7 @@ public class ClubMemberService {
   /** 신청 취소 또는 탈퇴. 리더는 넘기기 전에는 나갈 수 없다. */
   @Transactional
   public void leave(Long clubId, Long userId) {
-    Club club = clubAccessService.getClub(clubId);
+    Club club = clubAccessService.getEditableClub(clubId);
     ClubMember me =
         clubMemberRepository
             .findFirstByClubIdAndUserIdAndStatusIn(clubId, userId, LIVE)
@@ -188,7 +188,7 @@ public class ClubMemberService {
   /** 운영진 교체. 대상이 멤버가 아니면 바로 ACTIVE 로 넣고, 신청 중이면 승인한다. */
   @Transactional
   public void changeLeaderByStaff(Long clubId, Long newLeaderId) {
-    Club club = clubAccessService.getClub(clubId);
+    Club club = clubAccessService.getEditableClub(clubId);
     User newLeader = getUser(newLeaderId);
     Instant now = Instant.now();
     clubMemberRepository

@@ -1,5 +1,6 @@
 package inha.gdgoc.domain.core.attendance.entity;
 
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -24,6 +25,13 @@ public class Meeting {
      */
     @Column(name = "meeting_date", nullable = false)
     private LocalDate meetingDate;
+
+    /**
+     * 이 날짜가 속한 학기. 지난 학기 날짜는 그 학기 명단으로 보여 주고 고치지 못한다.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "semester_code", nullable = false, length = 10)
+    private AdmissionSemester semester;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;

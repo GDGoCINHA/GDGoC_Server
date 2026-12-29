@@ -53,6 +53,7 @@ public class ClubController {
       @RequestParam(required = false) ClubCategory category,
       @RequestParam(required = false) ClubRecruitStatus recruitStatus,
       @RequestParam(required = false) ClubStatus status,
+      @RequestParam(required = false) Long termId,
       @RequestParam(required = false) String keyword,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
@@ -61,6 +62,7 @@ public class ClubController {
             category,
             recruitStatus,
             status,
+            termId,
             keyword,
             isStaff(me),
             PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));

@@ -35,7 +35,8 @@ public interface ClubMemberRepository extends JpaRepository<ClubMember, Long> {
 
   @Query(
       "select m from ClubMember m join fetch m.club c join fetch c.leader "
-          + "where m.user.id = :userId and m.status in :statuses order by m.appliedAt desc")
+          + "where m.user.id = :userId and m.status in :statuses and c.term.closedAt is null "
+          + "order by m.appliedAt desc")
   List<ClubMember> findMine(
       @Param("userId") Long userId, @Param("statuses") Collection<ClubMemberStatus> statuses);
 

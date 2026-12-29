@@ -46,18 +46,22 @@ public class ClubService {
   private final ClubMemberRepository clubMemberRepository;
   private final UserRepository userRepository;
 
-  /** 목록. 공개(ACTIVE·ENDED)가 아닌 소모임은 운영진에게만 보인다. {@code status} 는 운영진만 쓴다(승인 대기 목록). */
+  /** 목록. 공개(ACTIVE·ENDED)가 아닌 소모임은 운영진에게만 보인다. {@code status}(승인 대기 목록)와 {@code
+   * termId}(지난 학기)는 운영진만 쓴다. {@code termId} 가 없으면 운영진도 지금 기수만 본다.
+   */
   public Page<ClubSummaryResponse> search(
       ClubCategory category,
       ClubRecruitStatus recruitStatus,
       ClubStatus status,
+      Long termId,
       String keyword,
       boolean staff,
       Pageable pageable) {
     List<ClubStatus> statuses =
         !staff ? ClubStatus.PUBLIC : status != null ? List.of(status) : List.of(ClubStatus.values());
     String kw = keyword == null ? "" : keyword.trim();
-    Page<Club> page = clubRepository.search(statuses, category, recruitStatus, kw, pageable);
+    Page<Club> page = clubRepository.search(
+            statuses, staff ? termId : null, category, recruitStatus, kw, pageable);
     Map<Long, Long> counts = countActive(page.getContent().stream().map(Club::getId).toList());
     return page.map(c -> ClubSummaryResponse.of(c, counts.getOrDefault(c.getId(), 0L)));
   }
@@ -163,7 +167,7 @@ public class ClubService {
   }
 
   private Club getPending(Long clubId) {
-    Club club = clubAccessService.getClub(clubId);
+    Club club = clubAccessService.getEditableClub(clubId);
     if (club.getStatus() != ClubStatus.PENDING) {
       throw new BusinessException(ClubErrorCode.CLUB_NOT_PENDING);
     }
@@ -172,7 +176,7 @@ public class ClubService {
 
   @Transactional
   public void updateByStaff(Long clubId, AdminClubUpdateRequest req) {
-    Club club = clubAccessService.getClub(clubId);
+    Club club = clubAccessService.getEditableClub(clubId);
     if (req.club() != null) {
       apply(club, req.club());
     }
@@ -211,15 +215,19 @@ public class ClubService {
         .orElseThrow(() -> new BusinessException(ClubErrorCode.USER_NOT_FOUND));
   }
 
+  /** 소모임을 넣을 기수. 닫힌 기수에는 넣을 수 없다. */
   private ClubTerm getTerm(Long termId) {
-    return clubTermRepository
-        .findById(termId)
-        .orElseThrow(() -> new BusinessException(ClubErrorCode.TERM_NOT_FOUND));
+    ClubTerm term =
+        clubTermRepository
+            .findById(termId)
+            .orElseThrow(() -> new BusinessException(ClubErrorCode.TERM_NOT_FOUND));
+    term.requireOpen();
+    return term;
   }
 
   private ClubTerm latestTerm() {
     return clubTermRepository
-        .findTopByOrderByIdDesc()
+        .findTopByClosedAtIsNullOrderByIdDesc()
         .orElseThrow(() -> new BusinessException(ClubErrorCode.TERM_NOT_FOUND));
   }
 }

@@ -23,7 +23,7 @@ import inha.gdgoc.global.config.jwt.TokenProvider;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.security.AccessGuard;
 import inha.gdgoc.global.util.MajorNormalizer;
-import inha.gdgoc.global.util.SemesterCalculator;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
@@ -56,7 +56,7 @@ public class AuthService {
   private final PasswordEncoder passwordEncoder;
   private final MajorNormalizer majorNormalizer;
   private final RecruitMemberRepository recruitMemberRepository;
-  private final SemesterCalculator semesterCalculator;
+  private final CurrentSemesterService currentSemesterService;
 
   @Value("${google.client-id}")
   private String googleClientId;
@@ -143,7 +143,8 @@ public class AuthService {
    * 도메인만 받는다.
    *
    * <p>회비를 낸 사람만 올린다. 입금 확인은 운영진이 대시보드에서 하던 작업 그대로이고, 승격은 그 뒤
-   * 본인이 로그인할 때 따라온다. 학기가 바뀌어도 되돌리지 않는다 — 강등은 별도 정책이다.
+   * 본인이 로그인할 때 따라온다. 강등은 운영진이 학기를 전환할 때 한 번에 한다(SemesterTransitionService).
+   * 그래서 학기는 날짜가 아니라 전환된 값을 보고, 전환과 겹치지 않게 잠근다.
    *
    * <p>지원 이력이 없거나 미납이면 GUEST 로 남는다. 승격 실패는 로그인을 막지 않는다.
    */
@@ -158,7 +159,7 @@ public class AuthService {
     }
 
     recruitMemberRepository
-        .findByEmailIgnoreCaseAndAdmissionSemester(email.trim(), semesterCalculator.currentSemester())
+        .findByEmailIgnoreCaseAndAdmissionSemester(email.trim(), currentSemesterService.lockCurrent())
         .filter(application -> Boolean.TRUE.equals(application.getIsPayed()))
         .ifPresent(application -> {
           user.changeRole(UserRole.MEMBER);

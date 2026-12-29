@@ -27,6 +27,20 @@ public class SemesterCalculator {
         return of(LocalDate.now(clock));
     }
 
+    /**
+     * 지금 모집 알림을 신청한 사람이 기다리는 학기. 12~5월은 1학기, 6~11월은 2학기 모집이다.
+     *
+     * <p>모집은 학기보다 먼저 시작하므로 {@link #currentSemester()} 와 경계가 다르다.
+     */
+    public AdmissionSemester upcomingRecruitment() {
+        LocalDate today = LocalDate.now(clock);
+        int month = today.getMonthValue();
+        if (month == 12) {
+            return of(LocalDate.of(today.getYear() + 1, 2, 1));
+        }
+        return of(LocalDate.of(today.getYear(), month <= 5 ? 2 : 8, 1));
+    }
+
     public AdmissionSemester of(LocalDate date) {
         int year = date.getYear();
         int month = date.getMonthValue();

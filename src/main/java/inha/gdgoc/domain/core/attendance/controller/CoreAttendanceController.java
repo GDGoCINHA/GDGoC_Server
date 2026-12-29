@@ -7,6 +7,7 @@ import inha.gdgoc.domain.core.attendance.dto.response.DateListResponse;
 import inha.gdgoc.domain.core.attendance.dto.response.DaySummaryResponse;
 import inha.gdgoc.domain.core.attendance.dto.response.TeamResponse;
 import inha.gdgoc.domain.core.attendance.service.CoreAttendanceService;
+import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
@@ -48,22 +49,22 @@ public class CoreAttendanceController {
     /* ===== Meetings(날짜) 목록 ===== */
     @PreAuthorize(CORE_OR_HIGHER_RULE)
     @GetMapping
-    public ResponseEntity<ApiResponse<DateListResponse, Void>> listDates() {
-        return ResponseEntity.ok(ApiResponse.ok(CoreAttendanceMessage.DATE_LIST_RETRIEVED_SUCCESS, new DateListResponse(service.getDates())));
+    public ResponseEntity<ApiResponse<DateListResponse, Void>> listDates(@RequestParam(required = false) AdmissionSemester semester) {
+        return ResponseEntity.ok(ApiResponse.ok(CoreAttendanceMessage.DATE_LIST_RETRIEVED_SUCCESS, service.getDates(semester)));
     }
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
     @PostMapping
     public ResponseEntity<ApiResponse<DateListResponse, Void>> createDate(@Valid @RequestBody CreateDateRequest request) {
         service.addDate(request.getDate());
-        return ResponseEntity.ok(ApiResponse.ok(CoreAttendanceMessage.DATE_CREATED_SUCCESS, new DateListResponse(service.getDates())));
+        return ResponseEntity.ok(ApiResponse.ok(CoreAttendanceMessage.DATE_CREATED_SUCCESS, service.getDates(null)));
     }
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
     @DeleteMapping("/{date}")
     public ResponseEntity<ApiResponse<DateListResponse, Void>> deleteDate(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         service.deleteDate(date.toString());
-        return ResponseEntity.ok(ApiResponse.ok(CoreAttendanceMessage.DATE_DELETED_SUCCESS, new DateListResponse(service.getDates())));
+        return ResponseEntity.ok(ApiResponse.ok(CoreAttendanceMessage.DATE_DELETED_SUCCESS, service.getDates(null)));
     }
 
     /* ===== 팀 목록 (리드=본인 팀만 / 관리자=전체) ===== */
@@ -130,11 +131,12 @@ public class CoreAttendanceController {
     @GetMapping(value = "/summary.csv", produces = "text/csv; charset=UTF-8")
     public ResponseEntity<String> summaryCsvAll(
             @AuthenticationPrincipal CustomUserDetails me,
-            @RequestParam(required = false) TeamType team
+            @RequestParam(required = false) TeamType team,
+            @RequestParam(required = false) AdmissionSemester semester
     ) {
         TeamType effective = service.resolveEffectiveTeam(me.getRole(), me.getTeam(), team);
 
-        String csv = service.buildFullMatrixCsv(effective);
+        String csv = service.buildFullMatrixCsv(effective, semester);
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=\"attendance-summary.csv\"")
                 .body(csv);

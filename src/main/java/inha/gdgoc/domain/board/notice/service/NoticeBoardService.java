@@ -1,5 +1,6 @@
 package inha.gdgoc.domain.board.notice.service;
 
+import inha.gdgoc.domain.board.common.dto.WrittenSemesterResponse;
 import inha.gdgoc.domain.board.common.enums.SearchType;
 import inha.gdgoc.domain.board.common.service.AttachmentPolicy;
 import inha.gdgoc.domain.board.notice.dto.request.NoticeCreateRequest;
@@ -10,6 +11,8 @@ import inha.gdgoc.domain.board.notice.dto.response.NoticeSummaryResponse;
 import inha.gdgoc.domain.board.notice.entity.NoticeBoard;
 import inha.gdgoc.domain.board.notice.repository.NoticeBoardRepository;
 import inha.gdgoc.domain.board.notice.repository.PinnedNoticeRepository;
+import inha.gdgoc.domain.semester.service.CurrentSemesterService;
+import inha.gdgoc.domain.semester.service.SemesterTimeline;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
@@ -30,12 +33,14 @@ public class NoticeBoardService {
   private final PinnedNoticeRepository pinnedNoticeRepository;
   private final UserRepository userRepository;
   private final AttachmentPolicy attachmentPolicy;
+  private final CurrentSemesterService currentSemesterService;
 
   public Page<NoticeSummaryResponse> listNotices(
       int page, int size, SearchType searchType, String keyword, UserRole userRole) {
+    SemesterTimeline timeline = currentSemesterService.timeline();
     return noticeBoardRepository
         .findVisibleNotices(userRole, searchType, keyword, PageRequest.of(page, size))
-        .map(this::toSummaryResponse);
+        .map(notice -> toSummaryResponse(notice, timeline));
   }
 
   /**
@@ -149,7 +154,7 @@ public class NoticeBoardService {
   }
 
   /** 고정 서비스도 같은 모양의 요약을 쓰므로 public 이다. */
-  public NoticeSummaryResponse toSummaryResponse(NoticeBoard notice) {
+  public NoticeSummaryResponse toSummaryResponse(NoticeBoard notice, SemesterTimeline timeline) {
     return new NoticeSummaryResponse(
         notice.getId(),
         notice.getCategory(),
@@ -157,6 +162,7 @@ public class NoticeBoardService {
         notice.getAuthorName(),
         notice.getViewCount(),
         notice.isPublished(),
+        WrittenSemesterResponse.of(timeline, notice.getCreatedAt()),
         notice.getCreatedAt());
   }
 
@@ -183,6 +189,7 @@ public class NoticeBoardService {
         viewCount,
         notice.isPublished(),
         attachmentPolicy.toResponses(notice.getAttachments()),
+        WrittenSemesterResponse.of(currentSemesterService.timeline(), notice.getCreatedAt()),
         notice.getCreatedAt(),
         notice.getUpdatedAt());
   }

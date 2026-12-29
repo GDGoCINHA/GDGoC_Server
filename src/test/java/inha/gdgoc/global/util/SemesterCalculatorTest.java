@@ -40,4 +40,19 @@ class SemesterCalculatorTest {
         assertThat(at("2026-12-31T15:00:00Z").currentSemester())
             .isEqualTo(AdmissionSemester.Y26_2);
     }
+
+    // 모집 알림은 다음 모집을 기다리는 신청이라 학기보다 먼저 넘어간다. 전환 전에 신청한 사람이 빠지면 안 된다.
+    @Test
+    void 십이월과_일월의_알림_신청은_1학기_모집을_기다린다() {
+        assertThat(at("2026-11-30T14:59:59Z").upcomingRecruitment()).isEqualTo(AdmissionSemester.Y26_2);
+        assertThat(at("2026-11-30T15:00:00Z").upcomingRecruitment()).isEqualTo(AdmissionSemester.Y27_1);
+        assertThat(at("2027-01-15T03:00:00Z").upcomingRecruitment()).isEqualTo(AdmissionSemester.Y27_1);
+        assertThat(at("2027-05-31T03:00:00Z").upcomingRecruitment()).isEqualTo(AdmissionSemester.Y27_1);
+    }
+
+    @Test
+    void 유월과_칠월의_알림_신청은_2학기_모집을_기다린다() {
+        assertThat(at("2027-06-01T03:00:00Z").upcomingRecruitment()).isEqualTo(AdmissionSemester.Y27_2);
+        assertThat(at("2027-07-31T03:00:00Z").upcomingRecruitment()).isEqualTo(AdmissionSemester.Y27_2);
+    }
 }

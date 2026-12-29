@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.board.free.dto.response;
 
 import inha.gdgoc.domain.board.common.dto.AttachmentResponse;
+import inha.gdgoc.domain.board.common.dto.WrittenSemesterResponse;
 import java.time.Instant;
 import java.util.List;
 
@@ -18,5 +19,6 @@ public record FreeBoardDetailResponse(
     String authorName,
     int viewCount,
     List<AttachmentResponse> attachments,
+    WrittenSemesterResponse semester,
     Instant createdAt,
     Instant updatedAt) {}

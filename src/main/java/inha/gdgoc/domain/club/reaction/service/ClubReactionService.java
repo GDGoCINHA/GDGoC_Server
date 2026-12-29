@@ -50,7 +50,7 @@ public class ClubReactionService {
 
   @Transactional
   public ClubLikeResponse like(ClubTargetType type, long targetId, Long userId) {
-    requireTarget(type, targetId);
+    requireEditableTarget(type, targetId);
     // 같은 사람이 동시에 두 번 누르면 둘째 요청은 유니크 제약에 걸려 실패한다. 행은 하나만 남으므로 데이터는 맞고,
     // 잡아서 삼키지 않는다 — PostgreSQL 은 제약 위반 뒤 트랜잭션을 무효로 만들어 이어지는 count 도 실패한다.
     if (!clubLikeRepository.existsByTargetTypeAndTargetIdAndUserId(type, targetId, userId)) {
@@ -61,6 +61,7 @@ public class ClubReactionService {
 
   @Transactional
   public ClubLikeResponse unlike(ClubTargetType type, long targetId, Long userId) {
+    findClubId(type, targetId).ifPresent(clubAccessService::getEditableClub);
     clubLikeRepository.deleteMine(type, targetId, userId);
     return new ClubLikeResponse(
         false, clubLikeRepository.countByTargetTypeAndTargetId(type, targetId));
@@ -88,7 +89,7 @@ public class ClubReactionService {
 
   @Transactional
   public Long comment(ClubTargetType type, long targetId, Long userId, String content) {
-    requireTarget(type, targetId);
+    requireEditableTarget(type, targetId);
     return clubCommentRepository
         .save(
             ClubComment.create(
@@ -104,7 +105,11 @@ public class ClubReactionService {
             .findById(commentId)
             .filter(c -> !c.isDeleted())
             .orElseThrow(() -> new BusinessException(ClubReactionErrorCode.COMMENT_NOT_FOUND));
-    if (!isAuthor(comment, me) && !isStaff(me) && !isTargetLeader(comment, me)) {
+    Optional<Long> clubId = findClubId(comment.getTargetType(), comment.getTargetId());
+    clubId.ifPresent(clubAccessService::getEditableClub);
+    boolean leader =
+        me != null && clubId.isPresent() && clubAccessService.isLeader(clubId.get(), me.getUserId());
+    if (!isAuthor(comment, me) && !isStaff(me) && !leader) {
       throw new BusinessException(ClubReactionErrorCode.COMMENT_DELETE_FORBIDDEN);
     }
     comment.softDelete(Instant.now());
@@ -138,24 +143,20 @@ public class ClubReactionService {
 
   /** 대상이 있으면 그 팀 id. 없거나 지운 게시글이면 404. */
   private Long requireTarget(ClubTargetType type, long targetId) {
-    Optional<Long> clubId =
-        switch (type) {
-          case POST -> clubReactionTargetRepository.findPostClubId(targetId);
-          case ACTIVITY -> clubReactionTargetRepository.findActivityClubId(targetId);
-        };
-    return clubId.orElseThrow(() -> new BusinessException(ClubReactionErrorCode.TARGET_NOT_FOUND));
+    return findClubId(type, targetId)
+        .orElseThrow(() -> new BusinessException(ClubReactionErrorCode.TARGET_NOT_FOUND));
   }
 
-  private boolean isTargetLeader(ClubComment comment, CustomUserDetails me) {
-    if (me == null) {
-      return false;
-    }
-    Optional<Long> clubId =
-        switch (comment.getTargetType()) {
-          case POST -> clubReactionTargetRepository.findPostClubId(comment.getTargetId());
-          case ACTIVITY -> clubReactionTargetRepository.findActivityClubId(comment.getTargetId());
-        };
-    return clubId.map(id -> clubAccessService.isLeader(id, me.getUserId())).orElse(false);
+  /** 지난 학기 소모임의 글이면 막는다. */
+  private void requireEditableTarget(ClubTargetType type, long targetId) {
+    clubAccessService.getEditableClub(requireTarget(type, targetId));
+  }
+
+  private Optional<Long> findClubId(ClubTargetType type, long targetId) {
+    return switch (type) {
+      case POST -> clubReactionTargetRepository.findPostClubId(targetId);
+      case ACTIVITY -> clubReactionTargetRepository.findActivityClubId(targetId);
+    };
   }
 
   private boolean isStaff(CustomUserDetails me) {
