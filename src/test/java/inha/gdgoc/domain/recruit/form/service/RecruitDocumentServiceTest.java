@@ -7,10 +7,12 @@ import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.grid;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.interview;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.plain;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.scale;
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.teamForm;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.text;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.withOther;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import inha.gdgoc.domain.recruit.common.dto.RecruitScheduleNotice;
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
@@ -18,10 +20,12 @@ import inha.gdgoc.domain.recruit.common.service.RecruitPeriodService;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormQuestion;
+import inha.gdgoc.domain.recruit.form.dto.RecruitTeamFormPayload;
 import inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType;
 import inha.gdgoc.domain.recruit.form.exception.RecruitFormErrorCode;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.exception.ResourceException;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.global.exception.BusinessException;
 import jakarta.validation.Validator;
 import java.time.Instant;
@@ -92,6 +96,35 @@ class RecruitDocumentServiceTest {
             assertFails(RecruitFormErrorCode.FORM_INVALID, () -> service.saveForm(RecruitType.CORE, 0, content, null));
         }
         assertThat(service.getForm(RecruitType.CORE).revision()).isZero();
+    }
+
+    @Test
+    void 팀_질문은_팀마다_따로_저장한다() {
+        assertThat(service.getTeamForms()).hasSize(TeamType.values().length)
+            .allSatisfy(form -> assertThat(form.content().questions()).isEmpty());
+
+        service.saveTeamForm(TeamType.TECH, 0, teamForm(text("a", "TECH 질문", true, 10)), null);
+        // 다른 팀이나 공통 질문이 먼저 저장됐어도 부딪히지 않는다.
+        service.saveTeamForm(TeamType.BD, 0, teamForm(text("a", "BD 질문", true, 10)), null);
+        service.saveForm(RecruitType.CORE, 0, form(text("a", "공통", true, 10)), null);
+
+        assertFails(RecruitFormErrorCode.DOCUMENT_CONFLICT,
+            () -> service.saveTeamForm(TeamType.TECH, 0, teamForm(), null));
+        assertThat(service.getTeamForms())
+            .filteredOn(form -> form.revision() > 0)
+            .extracting(form -> form.team(), form -> form.content().questions().get(0).label())
+            .containsExactlyInAnyOrder(tuple(TeamType.TECH, "TECH 질문"), tuple(TeamType.BD, "BD 질문"));
+    }
+
+    @Test
+    void 팀_질문도_같은_규칙으로_검사하고_면접_일시는_묻지_않는다() {
+        RecruitFormQuestion valid = text("a", "질문", true, 10);
+        for (RecruitTeamFormPayload broken : List.of(
+            teamForm(valid, valid),
+            teamForm(plain("a", RecruitQuestionType.DROPDOWN, true)),
+            teamForm(interview("when", "10:00", "12:00", 30)))) {
+            assertFails(RecruitFormErrorCode.FORM_INVALID, () -> service.saveTeamForm(TeamType.HR, 0, broken, null));
+        }
     }
 
     @Test

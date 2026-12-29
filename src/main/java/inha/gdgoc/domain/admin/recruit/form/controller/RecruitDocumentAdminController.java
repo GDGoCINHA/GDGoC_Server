@@ -7,11 +7,15 @@ import inha.gdgoc.domain.admin.recruit.form.dto.request.RecruitDocumentSaveReque
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitGuidePayload;
+import inha.gdgoc.domain.recruit.form.dto.RecruitTeamFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.response.RecruitDocumentResponse;
 import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
+import inha.gdgoc.global.security.AccessGuard.AccessCondition;
+import inha.gdgoc.global.security.AccessGuard;
 import inha.gdgoc.global.security.annotation.Authorize;
 import inha.gdgoc.global.security.annotation.Condition;
 import jakarta.validation.Valid;
@@ -32,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class RecruitDocumentAdminController {
 
     private final RecruitDocumentService recruitDocumentService;
+    private final AccessGuard accessGuard;
 
     @PutMapping("/{recruitType}/form")
     public ResponseEntity<ApiResponse<RecruitDocumentResponse<RecruitFormPayload>, Void>> saveForm(
@@ -42,6 +47,19 @@ public class RecruitDocumentAdminController {
             RECRUIT_FORM_SAVED,
             recruitDocumentService.saveForm(
                 recruitType, request.revision(), request.content(), me.getUserId())));
+    }
+
+    /** 팀 질문은 그 팀의 LEAD 와 ORGANIZER 이상만 고친다. */
+    @PutMapping("/core/form/teams/{team}")
+    public ResponseEntity<ApiResponse<RecruitDocumentResponse<RecruitTeamFormPayload>, Void>> saveCoreTeamForm(
+        @AuthenticationPrincipal CustomUserDetails me,
+        @PathVariable TeamType team,
+        @Valid @RequestBody RecruitDocumentSaveRequest<RecruitTeamFormPayload> request) {
+        accessGuard.require(
+            me, AccessCondition.of(UserRole.LEAD, team), AccessCondition.atLeast(UserRole.ORGANIZER));
+        return ResponseEntity.ok(ApiResponse.ok(
+            RECRUIT_FORM_SAVED,
+            recruitDocumentService.saveTeamForm(team, request.revision(), request.content(), me.getUserId())));
     }
 
     @PutMapping("/guide")

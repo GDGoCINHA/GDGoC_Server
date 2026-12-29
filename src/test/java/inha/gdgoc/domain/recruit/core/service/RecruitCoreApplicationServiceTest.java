@@ -367,6 +367,8 @@ class RecruitCoreApplicationServiceTest {
             "pledge",
             List.of("user/1/recruit/core/uuid-resume.pdf"),
             null,
+            null,
+            null,
             null);
     }
 

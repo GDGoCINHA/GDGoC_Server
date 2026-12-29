@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.recruit.form.controller;
 
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.form;
+import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.teamForm;
 import static inha.gdgoc.domain.recruit.form.RecruitFormFixtures.text;
 import static inha.gdgoc.domain.semester.SemesterFixtures.signIn;
 import static inha.gdgoc.domain.semester.SemesterFixtures.user;
@@ -16,6 +17,7 @@ import inha.gdgoc.domain.admin.recruit.form.dto.request.RecruitDocumentSaveReque
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitGuidePayload;
+import inha.gdgoc.domain.recruit.form.dto.RecruitTeamFormPayload;
 import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -75,7 +77,8 @@ class RecruitDocumentAccessTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "/api/v1/admin/recruit/CORE/form", "/api/v1/admin/recruit/MEMBER/form", "/api/v1/admin/recruit/guide"})
+        "/api/v1/admin/recruit/CORE/form", "/api/v1/admin/recruit/MEMBER/form", "/api/v1/admin/recruit/guide",
+        "/api/v1/admin/recruit/core/form/teams/HR"})
     void 비로그인은_수정할_수_없다(String path) throws Exception {
         mockMvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isUnauthorized());
@@ -90,7 +93,35 @@ class RecruitDocumentAccessTest {
             .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> controller.saveGuide(me, guideRequest()))
             .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.saveCoreTeamForm(me, TeamType.HR, teamFormRequest()))
+            .isInstanceOf(AccessDeniedException.class);
         assertThat(service.getForm(RecruitType.CORE).revision()).isZero();
+    }
+
+    @Test
+    void LEAD_는_본인_팀의_질문만_고친다() throws Exception {
+        CustomUserDetails hrLead = signedIn(UserRole.LEAD);
+
+        assertThatThrownBy(() -> controller.saveCoreTeamForm(hrLead, TeamType.TECH, teamFormRequest()))
+            .isInstanceOf(AccessDeniedException.class);
+        controller.saveCoreTeamForm(hrLead, TeamType.HR, teamFormRequest());
+
+        // 로그인 없이 읽는다.
+        SecurityContextHolder.clearContext();
+        mockMvc.perform(get("/api/v1/recruit/core/form/teams"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[?(@.team=='HR')].content.questions[0].label").value("팀 질문"))
+            .andExpect(jsonPath("$.data[?(@.team=='TECH')].revision").value(0));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ORGANIZER", "ADMIN"})
+    void ORGANIZER_이상은_모든_팀의_질문을_고친다(UserRole role) {
+        CustomUserDetails me = signedIn(role);
+
+        for (TeamType team : TeamType.values()) {
+            assertThat(controller.saveCoreTeamForm(me, team, teamFormRequest()).getStatusCode().value()).isEqualTo(200);
+        }
     }
 
     @ParameterizedTest
@@ -133,6 +164,10 @@ class RecruitDocumentAccessTest {
 
     private static RecruitDocumentSaveRequest<RecruitFormPayload> formRequest() {
         return new RecruitDocumentSaveRequest<>(0, form(text("a", "바꾼 질문", true, 10)));
+    }
+
+    private static RecruitDocumentSaveRequest<RecruitTeamFormPayload> teamFormRequest() {
+        return new RecruitDocumentSaveRequest<>(0, teamForm(text("a", "팀 질문", true, 10)));
     }
 
     private RecruitDocumentSaveRequest<RecruitGuidePayload> guideRequest() {

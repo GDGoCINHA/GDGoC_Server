@@ -4,6 +4,7 @@ import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormQuestion;
 import inha.gdgoc.domain.recruit.form.dto.RecruitPrivacyRow;
 import inha.gdgoc.domain.recruit.form.dto.RecruitScale;
+import inha.gdgoc.domain.recruit.form.dto.RecruitTeamFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitTimeSlots;
 import inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType;
 import java.util.List;
@@ -17,6 +18,10 @@ public final class RecruitFormFixtures {
         return new RecruitFormPayload(
             List.of(), List.of(questions), null,
             List.of(new RecruitPrivacyRow("모집", List.of("선발"), "이름", "임기 종료 시까지")));
+    }
+
+    public static RecruitTeamFormPayload teamForm(RecruitFormQuestion... questions) {
+        return new RecruitTeamFormPayload(List.of(questions));
     }
 
     public static RecruitFormQuestion text(String id, String label, boolean required, int maxLength) {
