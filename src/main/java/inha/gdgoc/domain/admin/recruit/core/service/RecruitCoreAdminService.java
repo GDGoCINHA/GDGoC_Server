@@ -2,21 +2,19 @@ package inha.gdgoc.domain.admin.recruit.core.service;
 
 import inha.gdgoc.domain.admin.recruit.core.dto.request.RecruitCoreApplicationAcceptRequest;
 import inha.gdgoc.domain.admin.recruit.core.dto.request.RecruitCoreApplicationRejectRequest;
+import inha.gdgoc.domain.admin.recruit.core.exception.RecruitCoreReviewErrorCode;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreApplicantDetailResponse;
 import inha.gdgoc.domain.admin.recruit.core.dto.response.RecruitCoreApplicationDecisionResponse;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCorePreviousApplicationResponse;
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
-import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
+import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
 import inha.gdgoc.domain.resource.service.S3Service;
-import inha.gdgoc.domain.semester.exception.SemesterErrorCode;
-import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.exception.BusinessException;
-import inha.gdgoc.global.exception.GlobalErrorCode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -33,7 +31,8 @@ public class RecruitCoreAdminService {
 
     private final RecruitCoreApplicationRepository repository;
     private final S3Service s3Service;
-    private final CurrentSemesterService currentSemesterService;
+    private final RecruitCoreReviewAccess access;
+    private final RecruitCoreInterviewerRepository interviewerRepository;
 
     @Transactional(readOnly = true)
     public Page<RecruitCoreApplication> searchApplications(
@@ -57,8 +56,8 @@ public class RecruitCoreAdminService {
     }
 
     @Transactional(readOnly = true)
-    public RecruitCoreApplicantDetailResponse getApplicationDetail(Long applicationId) {
-        RecruitCoreApplication application = getApplication(applicationId);
+    public RecruitCoreApplicantDetailResponse getApplicationDetail(Long applicationId, Long reviewerId) {
+        RecruitCoreApplication application = access.forRead(applicationId, reviewerId);
         return RecruitCoreApplicantDetailResponse.forReviewer(
             application,
             s3Service::getPrivateFileUrl,
@@ -74,15 +73,17 @@ public class RecruitCoreAdminService {
             .toList();
     }
 
+    /** 최종 합격. 동의가 모여도 저절로 합격하지 않고, LEAD 이상 한 명이 확정한다. */
     @Transactional
     public RecruitCoreApplicationDecisionResponse accept(
         Long applicationId,
         Long reviewerId,
         RecruitCoreApplicationAcceptRequest request
     ) {
-        AdmissionSemester current = currentSemesterService.lockCurrent();
-        RecruitCoreApplication application = getApplication(applicationId);
-        ensureDecidable(application, current);
+        RecruitCoreApplication application = access.forInterviewUpdate(applicationId, reviewerId);
+        if (!isApproved(applicationId)) {
+            throw new BusinessException(RecruitCoreReviewErrorCode.NOT_ENOUGH_APPROVALS);
+        }
         Instant now = Instant.now();
         application.accept(reviewerId, request.resultNote(), now);
 
@@ -105,15 +106,17 @@ public class RecruitCoreAdminService {
         );
     }
 
+    /** 서류 불합격과 최종 불합격. 면접에 오지 않은 지원자도 있어 투표를 기다리지 않는다. */
     @Transactional
     public RecruitCoreApplicationDecisionResponse reject(
         Long applicationId,
         Long reviewerId,
         RecruitCoreApplicationRejectRequest request
     ) {
-        AdmissionSemester current = currentSemesterService.lockCurrent();
-        RecruitCoreApplication application = getApplication(applicationId);
-        ensureDecidable(application, current);
+        RecruitCoreApplication application = access.forUpdate(applicationId, reviewerId);
+        if (isApproved(applicationId)) {
+            throw new BusinessException(RecruitCoreReviewErrorCode.ENOUGH_APPROVALS);
+        }
         Instant now = Instant.now();
         application.reject(reviewerId, request.resultNote(), now);
         return RecruitCoreApplicationDecisionResponse.rejected(application);
@@ -123,21 +126,8 @@ public class RecruitCoreAdminService {
         return (root, query, builder) -> builder.equal(root.get("session"), Objects.requireNonNull(session));
     }
 
-    private RecruitCoreApplication getApplication(Long id) {
-        return repository.findById(id)
-            .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
-    }
-
-    private void ensureDecidable(RecruitCoreApplication application, AdmissionSemester current) {
-        boolean closed = AdmissionSemester.fromLabel(application.getSession())
-            .filter(semester -> semester.isBefore(current))
-            .isPresent();
-        if (closed) {
-            throw new BusinessException(SemesterErrorCode.SEMESTER_CLOSED);
-        }
-        if (application.getResultStatus() == RecruitCoreResultStatus.ACCEPTED
-            || application.getResultStatus() == RecruitCoreResultStatus.REJECTED) {
-            throw new BusinessException(GlobalErrorCode.BAD_REQUEST, "이미 처리된 지원서입니다.");
-        }
+    private boolean isApproved(Long applicationId) {
+        return new RecruitCoreInterviewPanel(interviewerRepository.findAllByApplicationIdOrderById(applicationId))
+            .isApproved();
     }
 }

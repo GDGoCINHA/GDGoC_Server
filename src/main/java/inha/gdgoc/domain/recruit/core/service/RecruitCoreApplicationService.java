@@ -249,8 +249,10 @@ public class RecruitCoreApplicationService {
     ) {
         RecruitCoreApplication application = repository.findById(applicationId)
             .orElseThrow(RecruitCoreApplicationNotFoundException::new);
-        boolean privileged = UserRole.hasAtLeast(viewerRole, UserRole.LEAD);
-        if (!privileged && !application.isOwnedBy(viewerId)) {
+        boolean owner = application.isOwnedBy(viewerId);
+        // LEAD 이상이라도 본인 지원서의 심사 메모는 볼 수 없다.
+        boolean privileged = !owner && UserRole.hasAtLeast(viewerRole, UserRole.LEAD);
+        if (!privileged && !owner) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
         }
         return RecruitCoreApplicantDetailResponse.from(

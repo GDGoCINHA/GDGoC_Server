@@ -51,9 +51,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SemesterTransitionService {
 
-    private static final List<RecruitCoreResultStatus> UNDECIDED =
-        List.of(RecruitCoreResultStatus.SUBMITTED, RecruitCoreResultStatus.IN_REVIEW);
-
     /** 전환할 때 지정할 수 있는 역할. ORGANIZER 이상은 유저 관리에서 바꾼다. */
     private static final Set<UserRole> DESIGNATABLE = Set.of(UserRole.CORE, UserRole.LEAD);
 
@@ -91,7 +88,7 @@ public class SemesterTransitionService {
                 .map(application -> acceptedStaff(application, plan))
                 .sorted(Comparator.comparing(AcceptedStaff::name))
                 .toList(),
-            recruitCoreApplicationRepository.countBySessionAndResultStatusIn(to.label(), UNDECIDED),
+            recruitCoreApplicationRepository.countBySessionAndResultStatusIn(to.label(), RecruitCoreResultStatus.UNDECIDED),
             clubs.closingTerms(),
             clubs.unconfirmedClubs(),
             clubs.pendingActivities());

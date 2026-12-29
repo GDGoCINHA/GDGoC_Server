@@ -2,11 +2,13 @@ package inha.gdgoc.domain.recruit.core.repository;
 
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -32,6 +34,11 @@ public interface RecruitCoreApplicationRepository extends JpaRepository<RecruitC
         @Param("status") RecruitCoreResultStatus status);
 
     long countBySessionAndResultStatusIn(String session, java.util.Collection<RecruitCoreResultStatus> statuses);
+
+    /** 심사 내용을 바꾸기 전에 잠가서 읽는다. 면접관 정원과 동의 수를 세는 동안 다른 요청이 끼어들지 못하게 한다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from RecruitCoreApplication a where a.id = :id")
+    java.util.Optional<RecruitCoreApplication> findByIdForUpdate(@Param("id") Long id);
 
     java.util.Optional<RecruitCoreApplication> findByIdAndUserId(Long id, Long userId);
 }
