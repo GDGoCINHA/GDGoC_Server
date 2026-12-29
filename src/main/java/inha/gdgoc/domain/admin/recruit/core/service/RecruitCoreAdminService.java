@@ -84,10 +84,13 @@ public class RecruitCoreAdminService {
         if (!isApproved(applicationId)) {
             throw new BusinessException(RecruitCoreReviewErrorCode.NOT_ENOUGH_APPROVALS);
         }
+        User applicant = application.getUser();
+        if (applicant.isWithdrawn()) {
+            throw new BusinessException(RecruitCoreReviewErrorCode.APPLICANT_WITHDRAWN);
+        }
         Instant now = Instant.now();
         application.accept(reviewerId, request.resultNote(), now);
 
-        User applicant = application.getUser();
         application.recordApplicantBefore(applicant.getUserRole(), applicant.getTeam());
         if (!UserRole.hasAtLeast(applicant.getUserRole(), UserRole.CORE)) {
             applicant.changeRole(UserRole.CORE);

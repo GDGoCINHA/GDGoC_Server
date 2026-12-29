@@ -2,6 +2,8 @@ package inha.gdgoc.domain.admin.user.service;
 
 import inha.gdgoc.domain.admin.user.dto.request.UpdateUserRoleTeamRequest;
 import inha.gdgoc.domain.admin.user.dto.response.UserSummaryResponse;
+import inha.gdgoc.domain.board.common.service.BoardAuthorService;
+import inha.gdgoc.domain.club.member.service.ClubMemberService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -9,7 +11,10 @@ import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
+import inha.gdgoc.global.security.AccessGuard;
+import inha.gdgoc.global.security.AccessGuard.AccessCondition;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -18,13 +23,22 @@ import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Objects;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserAdminService {
 
+    private static final AccessCondition[] WITHDRAW_CONDITIONS = {
+        AccessCondition.atLeast(UserRole.LEAD), AccessCondition.of(UserRole.CORE, TeamType.HR)
+    };
+
     private final UserRepository userRepository;
+    private final ClubMemberService clubMemberService;
+    private final BoardAuthorService boardAuthorService;
+    private final AccessGuard accessGuard;
 
     /**
      * 관리자 유저 목록. {@code role}·{@code team} 은 null 이면 걸지 않는다.
@@ -102,8 +116,7 @@ public class UserAdminService {
             editorTeam = editorUser.getTeam();
         }
 
-        User target = userRepository.findById(targetUserId)
-                .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
+        User target = getTarget(targetUserId);
 
         if (editorUserId != null && Objects.equals(editorUserId, target.getId())) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "자기 자신의 정보는 수정할 수 없습니다.");
@@ -142,8 +155,7 @@ public class UserAdminService {
         var meRole = me.getRole();
         var meTeam = me.getTeam();
 
-        var target = userRepository.findById(targetUserId)
-                .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
+        User target = getTarget(targetUserId);
 
         if (Objects.equals(me.getUserId(), targetUserId)) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "자기 자신의 역할은 변경할 수 없습니다.");
@@ -154,11 +166,7 @@ public class UserAdminService {
         boolean isHrCore = (meRole == UserRole.CORE) && (meTeam == TeamType.HR);
         if (isHrCore) {
             if (current == UserRole.GUEST && newRole == UserRole.MEMBER) {
-                target.changeRole(UserRole.MEMBER);
-                if (!isTeamAssignableRole(UserRole.MEMBER)) {
-                    target.changeTeam(null);
-                }
-                userRepository.save(target);
+                targetChange(target, UserRole.MEMBER, null);
                 return;
             }
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "HR-CORE는 GUEST→MEMBER 변경만 가능");
@@ -170,58 +178,51 @@ public class UserAdminService {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "요청한 역할 변경 권한이 없습니다.");
         }
 
-        target.changeRole(newRole);
-        if (!isTeamAssignableRole(newRole)) {
-            target.changeTeam(null);
-        }
-        userRepository.save(target);
+        targetChange(target, newRole, target.getTeam());
     }
 
+    /**
+     * 탈퇴 처리. 본인은 할 수 없고 운영진만 한다.
+     *
+     * <p>HR팀 운영진과 LEAD 이상이 자기보다 낮은 역할만 처리한다. 토큰이 아니라 DB 에 있는 지금 역할로 판정한다.
+     *
+     * <p>글·댓글·출석 같은 기록이 계정을 참조하므로 행을 지우지 않고 개인정보만 지운다. 되돌릴 수 없다.
+     */
     @Transactional
-    public void deleteUserWithRules(CustomUserDetails me, Long targetUserId) {
-        User editor = userRepository.findById(me.getUserId())
-                .orElseThrow(() -> new BusinessException(GlobalErrorCode.UNAUTHORIZED_USER));
-        User target = userRepository.findById(targetUserId)
+    public void withdrawUserWithRules(CustomUserDetails me, Long targetUserId) {
+        UserRole editorRole = me.getRole();
+        TeamType editorTeam = me.getTeam();
+        // 관리자 로그인 계정은 users 에 행이 없어 userId 가 null 이다.
+        if (me.getUserId() != null) {
+            User editor = getEditor(me);
+            editorRole = editor.getUserRole();
+            editorTeam = editor.getTeam();
+        }
+        User target = getTarget(targetUserId);
+
+        if (Objects.equals(me.getUserId(), target.getId())) {
+            throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "자기 자신은 탈퇴 처리할 수 없습니다.");
+        }
+
+        if (!accessGuard.check(editorRole, editorTeam, WITHDRAW_CONDITIONS)) {
+            throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "HR팀 운영진과 LEAD 이상만 탈퇴 처리할 수 있습니다.");
+        }
+        if (!(editorRole.rank() > target.getUserRole().rank())) {
+            throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "동급/상급 사용자는 탈퇴 처리할 수 없습니다.");
+        }
+
+        clubMemberService.leaveAll(target.getId());
+        boardAuthorService.renameAuthor(target.getId(), User.WITHDRAWN_NAME);
+        target.withdraw(Instant.now());
+        userRepository.save(target);
+        log.warn("[user] 탈퇴 처리 - target={}, by={}", target.getId(), me.getUserId());
+    }
+
+    /** 탈퇴한 계정은 없는 사용자로 본다. */
+    private User getTarget(Long userId) {
+        return userRepository.findById(userId)
+                .filter(user -> !user.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
-
-        if (Objects.equals(editor.getId(), target.getId())) {
-            throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "자기 자신은 삭제할 수 없습니다.");
-        }
-
-        UserRole editorRole = editor.getUserRole();
-        TeamType editorTeam = editor.getTeam();
-        UserRole targetRole = target.getUserRole();
-        TeamType targetTeam = target.getTeam();
-
-        if (!(editorRole.rank() > targetRole.rank())) {
-            throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "동급/상급 사용자는 삭제할 수 없습니다.");
-        }
-
-        switch (editorRole) {
-            case ADMIN -> {
-            }
-            case ORGANIZER -> {
-                if (targetRole == UserRole.ADMIN) {
-                    throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "ADMIN 사용자는 삭제할 수 없습니다.");
-                }
-            }
-            case LEAD -> {
-                if (editorTeam == null) {
-                    throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "LEAD 토큰에 팀 정보가 없습니다.");
-                }
-                if (!(targetRole == UserRole.MEMBER || targetRole == UserRole.CORE)) {
-                    throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "LEAD는 MEMBER/CORE만 삭제할 수 있습니다.");
-                }
-                if (editorTeam != TeamType.HR) {
-                    if (targetTeam != editorTeam) {
-                        throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER, "다른 팀 사용자는 삭제할 수 없습니다.");
-                    }
-                }
-            }
-            default -> throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
-        }
-
-        userRepository.delete(target);
     }
 
     private User getEditor(CustomUserDetails editor) {
@@ -272,10 +273,10 @@ public class UserAdminService {
     }
 
     private void targetChange(User target, UserRole newRole, TeamType newTeam) {
-        target.changeRole(newRole);
         if (!isTeamAssignableRole(newRole)) {
             newTeam = null;
         }
+        target.changeRole(newRole);
         target.changeTeam(newTeam);
         userRepository.save(target);
     }

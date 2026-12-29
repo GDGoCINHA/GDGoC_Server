@@ -229,6 +229,7 @@ public class AuthService {
 
     User user = userRepository
             .findById(session.principalId())
+            .filter(found -> !found.isWithdrawn())
             .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다."));
 
     String accessToken = tokenProvider.createAccessToken(user, session.sessionId());

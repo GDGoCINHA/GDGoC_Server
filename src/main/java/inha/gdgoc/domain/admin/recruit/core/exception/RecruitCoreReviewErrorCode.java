@@ -11,6 +11,7 @@ public enum RecruitCoreReviewErrorCode implements ErrorCode {
     ALREADY_DECIDED(HttpStatus.CONFLICT, "이미 처리된 지원서입니다."),
     ALREADY_INTERVIEWING(HttpStatus.CONFLICT, "이미 면접을 진행하고 있습니다."),
     NOT_INTERVIEWING(HttpStatus.CONFLICT, "면접 진행 중인 지원서가 아닙니다."),
+    APPLICANT_WITHDRAWN(HttpStatus.CONFLICT, "탈퇴한 지원자라 합격 처리할 수 없습니다."),
     NOT_ENOUGH_APPROVALS(HttpStatus.CONFLICT, "면접관의 동의가 모자라 합격 처리할 수 없습니다."),
     ENOUGH_APPROVALS(HttpStatus.CONFLICT, "합격에 필요한 동의가 모여 불합격 처리할 수 없습니다."),
     INTERVIEWER_VOTED(HttpStatus.CONFLICT, "이미 투표한 면접관은 뺄 수 없습니다."),

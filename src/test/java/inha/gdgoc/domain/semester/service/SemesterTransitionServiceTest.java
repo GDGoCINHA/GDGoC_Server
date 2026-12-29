@@ -298,6 +298,11 @@ class SemesterTransitionServiceTest {
         assertError(
             () -> transition(new Staff(core.getId(), UserRole.ORGANIZER, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
         assertError(() -> transition(valid, valid), SemesterErrorCode.INVALID_STAFF);
+
+        User withdrawn = save("0003", UserRole.MEMBER, null);
+        withdrawn.withdraw(Instant.now());
+        assertError(
+            () -> transition(new Staff(withdrawn.getId(), UserRole.LEAD, TeamType.TECH)), SemesterErrorCode.INVALID_STAFF);
         assertRole(core, UserRole.CORE, TeamType.TECH);
         assertThat(currentSemesterService.current()).isEqualTo(OLD);
     }

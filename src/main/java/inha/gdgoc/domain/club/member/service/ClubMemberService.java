@@ -78,6 +78,27 @@ public class ClubMemberService {
     me.leave(Instant.now());
   }
 
+  /**
+   * 계정을 탈퇴 처리할 때 이번 학기 소모임을 정리한다. 신청은 취소하고 참여 중이면 나간 것으로 남긴다.
+   *
+   * <p>리더면 거절한다. 리더 없는 소모임이 남기 때문이다.
+   */
+  @Transactional
+  public void leaveAll(Long userId) {
+    List<ClubMember> memberships = clubMemberRepository.findMine(userId, LIVE);
+    if (memberships.stream().anyMatch(m -> userId.equals(m.getClub().getLeader().getId()))) {
+      throw new BusinessException(ClubErrorCode.LEADER_CANNOT_WITHDRAW);
+    }
+    Instant now = Instant.now();
+    for (ClubMember membership : memberships) {
+      if (membership.getStatus() == ClubMemberStatus.PENDING) {
+        membership.cancel();
+      } else {
+        membership.leave(now);
+      }
+    }
+  }
+
   /** 멤버 명단. 멤버와 운영진만 본다. */
   public List<ClubMemberResponse> findActive(Long clubId, Long userId, boolean staff) {
     Club club = clubAccessService.getClub(clubId);

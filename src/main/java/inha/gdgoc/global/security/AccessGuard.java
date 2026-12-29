@@ -26,6 +26,11 @@ public class AccessGuard {
         return matches(user, anyOf);
     }
 
+    /** 토큰이 아니라 DB 에서 읽은 역할과 팀으로 판정할 때 쓴다. */
+    public boolean check(UserRole role, TeamType team, AccessCondition... anyOf) {
+        return matches(role, team, anyOf);
+    }
+
     public void require(CustomUserDetails user, AccessCondition... anyOf) {
         if (!matches(user, anyOf)) {
             throw new AccessDeniedException("FORBIDDEN_USER");
@@ -33,12 +38,16 @@ public class AccessGuard {
     }
 
     private boolean matches(CustomUserDetails user, AccessCondition... anyOf) {
-        if (user == null || anyOf == null || anyOf.length == 0) {
+        return user != null && matches(user.getRole(), user.getTeam(), anyOf);
+    }
+
+    private boolean matches(UserRole role, TeamType team, AccessCondition... anyOf) {
+        if (anyOf == null || anyOf.length == 0) {
             return false;
         }
 
         for (AccessCondition condition : anyOf) {
-            if (condition != null && condition.matches(user.getRole(), user.getTeam())) {
+            if (condition != null && condition.matches(role, team)) {
                 return true;
             }
         }

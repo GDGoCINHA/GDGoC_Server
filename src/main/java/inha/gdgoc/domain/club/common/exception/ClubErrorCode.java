@@ -24,6 +24,8 @@ public enum ClubErrorCode implements ErrorCode {
   MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "멤버 정보를 찾을 수 없습니다."),
   INVALID_MEMBER_STATE(HttpStatus.CONFLICT, "이미 처리된 신청이거나 지금 상태에서는 할 수 없습니다."),
   LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "리더는 다른 멤버에게 리더를 넘긴 뒤 탈퇴할 수 있습니다."),
+  LEADER_CANNOT_WITHDRAW(
+      HttpStatus.CONFLICT, "이번 학기 소모임 리더입니다. 다른 멤버에게 리더를 넘긴 뒤 탈퇴 처리해 주세요."),
   CANNOT_KICK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 내보낼 수 없습니다."),
   TARGET_NOT_ACTIVE_MEMBER(HttpStatus.BAD_REQUEST, "이 소모임의 멤버에게만 리더를 넘길 수 있습니다."),
   TARGET_NOT_MEMBER_ROLE(HttpStatus.BAD_REQUEST, "부원(MEMBER 이상)만 소모임에 넣을 수 있습니다."),

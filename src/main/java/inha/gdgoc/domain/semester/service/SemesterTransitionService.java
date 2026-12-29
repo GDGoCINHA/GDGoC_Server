@@ -153,7 +153,7 @@ public class SemesterTransitionService {
     }
 
     /**
-     * 없는 사용자, 중복 지정, ORGANIZER·ADMIN 지정, CORE·LEAD 가 아닌 역할은 거절한다. 조용히 빼면 운영진 없이
+     * 없거나 탈퇴한 사용자, 중복 지정, ORGANIZER·ADMIN 지정, CORE·LEAD 가 아닌 역할은 거절한다. 조용히 빼면 운영진 없이
      * 전환된다.
      */
     private static Map<Long, Assignment> designatedStaff(
@@ -163,6 +163,7 @@ public class SemesterTransitionService {
         for (SemesterTransitionRequest.Staff entry : staff) {
             User user = userById.get(entry.userId());
             if (user == null
+                || user.isWithdrawn()
                 || UserRole.hasAtLeast(user.getUserRole(), UserRole.ORGANIZER)
                 || !DESIGNATABLE.contains(entry.role())
                 || designated.put(entry.userId(), new Assignment(entry.role(), entry.team())) != null) {

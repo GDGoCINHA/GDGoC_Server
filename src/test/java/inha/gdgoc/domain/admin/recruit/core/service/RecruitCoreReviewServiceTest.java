@@ -126,6 +126,20 @@ class RecruitCoreReviewServiceTest {
     }
 
     @Test
+    void 탈퇴한_지원자는_합격시킬_수_없다() {
+        start(leadA);
+        schedule(leadA, leadB);
+        vote(leadA, RecruitCoreVote.APPROVE);
+        vote(leadB, RecruitCoreVote.APPROVE);
+        userRepository.findById(applicant.getId()).orElseThrow().withdraw(INTERVIEW_AT);
+        flushAndClear();
+
+        assertFails(RecruitCoreReviewErrorCode.APPLICANT_WITHDRAWN, () -> accept(organizer));
+
+        assertThat(userRepository.findById(applicant.getId()).orElseThrow().getUserRole()).isEqualTo(UserRole.GUEST);
+    }
+
+    @Test
     void 면접관_두_명이_동의하면_한_명이_합격을_확정한다() {
         start(leadA);
         schedule(leadA, leadB, leadC);

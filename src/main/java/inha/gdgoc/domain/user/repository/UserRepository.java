@@ -59,6 +59,7 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
                or lower(u.name) like lower(concat('%', :q, '%'))
                or lower(u.email) like lower(concat('%', :q, '%'))
                or u.studentId like concat('%', :q, '%'))
+          and u.withdrawnAt is null
           and (:role is null or u.userRole = :role)
           and (:team is null or u.team = :team)
         """)

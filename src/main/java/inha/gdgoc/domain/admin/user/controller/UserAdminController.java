@@ -41,10 +41,6 @@ public class UserAdminController {
                     + " T(inha.gdgoc.global.security.AccessGuard$AccessCondition).of("
                     + "T(inha.gdgoc.domain.user.enums.UserRole).CORE,"
                     + " T(inha.gdgoc.domain.user.enums.TeamType).HR))";
-    private static final String LEAD_OR_HIGHER_RULE =
-            "@accessGuard.check(authentication,"
-                    + " T(inha.gdgoc.global.security.AccessGuard$AccessCondition).atLeast("
-                    + "T(inha.gdgoc.domain.user.enums.UserRole).LEAD))";
     private static final String CORE_OR_HIGHER_RULE =
             "@accessGuard.check(authentication,"
                     + " T(inha.gdgoc.global.security.AccessGuard$AccessCondition).atLeast("
@@ -94,14 +90,14 @@ public class UserAdminController {
         return ResponseEntity.ok(ApiResponse.ok("USER_ROLE_UPDATED"));
     }
 
-    @Operation(summary = "사용자 삭제", security = {@SecurityRequirement(name = "BearerAuth")})
-    @PreAuthorize(LEAD_OR_HIGHER_RULE)
+    @Operation(summary = "사용자 탈퇴 처리", security = {@SecurityRequirement(name = "BearerAuth")})
+    @PreAuthorize(LEAD_OR_HR_RULE)
     @DeleteMapping("/{userId}")
     public ResponseEntity<ApiResponse<Void, Void>> deleteUser(
             @AuthenticationPrincipal CustomUserDetails me,
             @PathVariable Long userId
     ) {
-        userAdminService.deleteUserWithRules(me, userId);
-        return ResponseEntity.ok(ApiResponse.ok("USER_DELETED"));
+        userAdminService.withdrawUserWithRules(me, userId);
+        return ResponseEntity.ok(ApiResponse.ok("USER_WITHDRAWN"));
     }
 }
