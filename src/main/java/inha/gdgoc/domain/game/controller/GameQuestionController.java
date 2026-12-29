@@ -6,7 +6,10 @@ import static inha.gdgoc.domain.game.controller.message.GameQuestionMessage.GAME
 import inha.gdgoc.domain.game.dto.request.GameQuestionRequest;
 import inha.gdgoc.domain.game.dto.response.GameQuestionResponse;
 import inha.gdgoc.domain.game.service.GameQuestionService;
+import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.dto.response.ApiResponse;
+import inha.gdgoc.global.security.annotation.Authorize;
+import inha.gdgoc.global.security.annotation.Condition;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +27,7 @@ public class GameQuestionController {
     private final GameQuestionService gameQuestionService;
 
     // 얘 api 엔드포인트 바뀜!
+    @Authorize(@Condition(atLeast = UserRole.CORE))
     @PostMapping
     public ResponseEntity<ApiResponse<Void, Void>> saveQuestion(
             @RequestBody GameQuestionRequest gameQuestionRequest
