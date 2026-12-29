@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.semester.service;
 
 import static inha.gdgoc.domain.semester.SemesterFixtures.application;
+import static inha.gdgoc.domain.semester.SemesterFixtures.approvals;
 import static inha.gdgoc.domain.semester.SemesterFixtures.coreApplication;
 import static inha.gdgoc.domain.semester.SemesterFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,6 +17,7 @@ import inha.gdgoc.domain.club.club.repository.ClubTermRepository;
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
+import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
@@ -91,6 +93,9 @@ class SemesterTransitionServiceTest {
 
     @Autowired
     private RecruitCoreAdminService coreAdminService;
+
+    @Autowired
+    private RecruitCoreInterviewerRepository interviewerRepository;
 
     @Autowired
     private ClubTermRepository clubTermRepository;
@@ -437,6 +442,8 @@ class SemesterTransitionServiceTest {
     }
 
     private void acceptApplication(Long applicationId) {
+        coreApplicationRepository.findById(applicationId).orElseThrow().passDocument(actorId, "서류 통과", Instant.now());
+        interviewerRepository.saveAll(approvals(applicationId));
         coreAdminService.accept(
             applicationId, actorId, new RecruitCoreApplicationAcceptRequest("합격", true));
     }

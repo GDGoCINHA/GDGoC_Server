@@ -1,5 +1,6 @@
 package inha.gdgoc.domain.recruit.core.service;
 
+import static inha.gdgoc.domain.semester.SemesterFixtures.approvals;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -15,6 +16,7 @@ import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreAlreadyAppliedException;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
+import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreRoundRepository;
 import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
@@ -65,6 +67,9 @@ class RecruitCoreRoundFlowTest {
 
     @Autowired
     private RecruitCoreAdminService adminService;
+
+    @Autowired
+    private RecruitCoreInterviewerRepository interviewerRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -155,7 +160,9 @@ class RecruitCoreRoundFlowTest {
         assertThat(before.status()).isEqualTo(RecruitCoreResultStatus.REJECTED);
         assertThat(before.note()).isEqualTo("1차 심사 메모");
         assertThat(find(secondId).getResultStatus()).isEqualTo(RecruitCoreResultStatus.ACCEPTED);
-        assertThatThrownBy(() -> accept(firstId)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> adminService.accept(
+                firstId, reviewerId, new RecruitCoreApplicationAcceptRequest("합격 메모", true)))
+            .isInstanceOf(BusinessException.class);
     }
 
     @Test
@@ -185,13 +192,13 @@ class RecruitCoreRoundFlowTest {
         assertThat(idsOf(2)).containsExactly(secondId);
         assertThat(idsOf(null)).containsExactlyInAnyOrder(firstId, secondId);
 
-        RecruitCoreApplicantDetailResponse second = adminService.getApplicationDetail(secondId);
+        RecruitCoreApplicantDetailResponse second = adminService.getApplicationDetail(secondId, reviewerId);
         assertThat(second.previousApplications()).singleElement().satisfies(previous -> {
             assertThat(previous.applicationId()).isEqualTo(firstId);
             assertThat(previous.round()).isEqualTo(1);
             assertThat(previous.resultStatus()).isEqualTo(RecruitCoreResultStatus.REJECTED);
         });
-        assertThat(adminService.getApplicationDetail(firstId).previousApplications()).isEmpty();
+        assertThat(adminService.getApplicationDetail(firstId, reviewerId).previousApplications()).isEmpty();
     }
 
     @Test
@@ -249,7 +256,10 @@ class RecruitCoreRoundFlowTest {
         adminService.reject(id, reviewerId, new RecruitCoreApplicationRejectRequest("1차 심사 메모"));
     }
 
+    /** 서류를 통과시키고 필요한 동의를 채운 뒤 합격 처리한다. */
     private void accept(Long id) {
+        repository.findById(id).orElseThrow().passDocument(reviewerId, "서류 메모", JANUARY);
+        interviewerRepository.saveAll(approvals(id));
         adminService.accept(id, reviewerId, new RecruitCoreApplicationAcceptRequest("합격 메모", true));
     }
 

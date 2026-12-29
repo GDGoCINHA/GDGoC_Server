@@ -11,6 +11,8 @@ public record RecruitCoreApplicantSummaryResponse(
     String major,
     String team,
     RecruitCoreResultStatus resultStatus,
+    boolean documentPassed,
+    Instant interviewAt,
     String session,
     int round,
     Instant createdAt
@@ -24,6 +26,8 @@ public record RecruitCoreApplicantSummaryResponse(
             entity.getMajor(),
             entity.getTeam(),
             entity.getResultStatus(),
+            entity.getDocumentPassedAt() != null,
+            entity.getInterviewAt(),
             entity.getSession(),
             entity.getRound(),
             entity.getCreatedAt()

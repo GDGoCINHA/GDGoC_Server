@@ -114,6 +114,26 @@ public class RecruitCoreApplication extends BaseEntity {
     @Column(name = "team_before", length = 32)
     private TeamType teamBefore;
 
+    /** 서류를 통과한 시각. 비어 있는 채 불합격이면 서류 불합격이다. */
+    @Column(name = "document_passed_at")
+    private Instant documentPassedAt;
+
+    @Column(name = "document_passed_by")
+    private Long documentPassedBy;
+
+    @Column(name = "document_note", columnDefinition = "text")
+    private String documentNote;
+
+    @Column(name = "interview_at")
+    private Instant interviewAt;
+
+    @Column(name = "interview_location", length = 200)
+    private String interviewLocation;
+
+    /** 지원자에게 보이는 면접 안내. */
+    @Column(name = "interview_notice", length = 500)
+    private String interviewNotice;
+
     public Long getId() {
         return id;
     }
@@ -129,6 +149,20 @@ public class RecruitCoreApplication extends BaseEntity {
      */
     public boolean blocksApplyingTo(int currentRound) {
         return resultStatus != RecruitCoreResultStatus.REJECTED || round >= currentRound;
+    }
+
+    /** 서류를 통과시키고 면접으로 넘긴다. */
+    public void passDocument(Long reviewerId, String note, Instant passedAt) {
+        this.resultStatus = RecruitCoreResultStatus.INTERVIEW;
+        this.documentPassedAt = passedAt;
+        this.documentPassedBy = reviewerId;
+        this.documentNote = note;
+    }
+
+    public void scheduleInterview(Instant interviewAt, String location, String notice) {
+        this.interviewAt = interviewAt;
+        this.interviewLocation = location;
+        this.interviewNotice = notice;
     }
 
     public void accept(Long reviewerId, String note, Instant reviewedAt) {

@@ -67,8 +67,11 @@ public class RecruitCoreAdminController {
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
     @GetMapping("/{applicationId}")
-    public ResponseEntity<RecruitCoreApplicantDetailResponse> detail(@PathVariable Long applicationId) {
-        return ResponseEntity.ok(adminService.getApplicationDetail(applicationId));
+    public ResponseEntity<RecruitCoreApplicantDetailResponse> detail(
+        @AuthenticationPrincipal CustomUserDetails reviewer,
+        @PathVariable Long applicationId
+    ) {
+        return ResponseEntity.ok(adminService.getApplicationDetail(applicationId, reviewer.getUserId()));
     }
 
     @PreAuthorize(LEAD_OR_HIGHER_RULE)
