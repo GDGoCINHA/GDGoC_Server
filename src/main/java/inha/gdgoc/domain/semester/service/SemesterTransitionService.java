@@ -7,6 +7,7 @@ import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
+import inha.gdgoc.domain.recruit.member.repository.StaffPaymentRepository;
 import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest;
 import inha.gdgoc.domain.semester.dto.response.CurrentSemesterResponse;
 import inha.gdgoc.domain.semester.dto.response.SemesterTransitionPreviewResponse;
@@ -59,6 +60,7 @@ public class SemesterTransitionService {
     private final SemesterRosterRepository rosterRepository;
     private final UserRepository userRepository;
     private final RecruitMemberRepository recruitMemberRepository;
+    private final StaffPaymentRepository staffPaymentRepository;
     private final RecruitCoreApplicationRepository recruitCoreApplicationRepository;
     private final ClubTermService clubTermService;
 
@@ -152,7 +154,13 @@ public class SemesterTransitionService {
     }
 
     private List<SemesterRoster> findRoster(SemesterTransitionPlan plan, AdmissionSemester from) {
-        return plan.roster(recruitMemberRepository.findAllByAdmissionSemesterAndIsPayedTrueOrderById(from));
+        List<SemesterRoster> roster =
+            plan.roster(recruitMemberRepository.findAllByAdmissionSemesterAndIsPayedTrueOrderById(from));
+        Set<Long> paidStaff = staffPaymentRepository.findPaidUserIds(from);
+        roster.stream()
+            .filter(row -> row.getUserId() != null && paidStaff.contains(row.getUserId()))
+            .forEach(SemesterRoster::markPaid);
+        return roster;
     }
 
     /**

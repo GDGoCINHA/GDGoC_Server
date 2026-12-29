@@ -112,6 +112,11 @@ public class SemesterRoster extends BaseEntity {
         return row;
     }
 
+    /** 부원 지원서 없이 회비를 낸 운영진. */
+    public void markPaid() {
+        this.payed = true;
+    }
+
     public void linkPaidApplication(Long recruitMemberId) {
         this.recruitMemberId = recruitMemberId;
         this.payed = true;
