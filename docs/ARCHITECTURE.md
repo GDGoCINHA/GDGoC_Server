@@ -14,6 +14,7 @@ src/main/java/inha/gdgoc/
 │   ├── manito/          # 마니또
 │   ├── recruit/         # 모집 (core / member)
 │   ├── resource/        # S3 파일 업로드·다운로드
+│   ├── semester/        # 현재 학기, 학기 전환, 지난 학기 명단
 │   ├── study/           # 스터디
 │   └── user/            # 사용자
 └── global/              # 도메인 무관 공통 인프라
