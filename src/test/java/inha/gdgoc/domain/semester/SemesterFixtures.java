@@ -10,6 +10,7 @@ import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.enums.EnrolledClassification;
 import inha.gdgoc.domain.recruit.member.enums.Gender;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.DevRole;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
@@ -28,6 +29,15 @@ public final class SemesterFixtures {
 
     /** 학번·전화번호·이메일은 {@code key} 로 정한다. 같은 key 의 {@link #application} 과 이어진다. */
     public static User user(String key, UserRole role, TeamType team) {
+        return user(key, role, team, false);
+    }
+
+    /** 직책이 {@code position} 인 ADMIN. */
+    public static User admin(String key, UserRole position, TeamType team) {
+        return user(key, position, team, true);
+    }
+
+    private static User user(String key, UserRole role, TeamType team, boolean admin) {
         return User.builder()
             .name("사용자" + key)
             .oauthSubject("semester-" + key)
@@ -36,6 +46,7 @@ public final class SemesterFixtures {
             .phoneNumber("0100000" + key)
             .email("user" + key + "@inha.edu")
             .userRole(role)
+            .devRole(admin ? DevRole.ADMIN : DevRole.GENERAL)
             .team(team)
             .build();
     }

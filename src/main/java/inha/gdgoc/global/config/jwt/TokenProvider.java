@@ -112,6 +112,7 @@ public class TokenProvider {
         Long userId = null;
         String username;
         UserRole userRole;
+        UserRole position = null;
         TeamType team = null;
 
         if (userIdNumber != null) {
@@ -124,7 +125,8 @@ public class TokenProvider {
                         return new BusinessException(INVALID_JWT_REQUEST);
                     });
             username = user.getEmail();
-            userRole = user.getUserRole();
+            userRole = user.getAuthority();
+            position = user.getUserRole();
             team = user.getTeam();
         } else if (adminIdNumber != null) {
             String roleRaw = claims.get(CLAIM_ROLE, String.class);
@@ -145,7 +147,7 @@ public class TokenProvider {
         }
 
         CustomUserDetails userDetails =
-                new CustomUserDetails(userId, username, sessionId, authorities, userRole, team);
+                new CustomUserDetails(userId, username, sessionId, authorities, userRole, position, team);
 
         return new UsernamePasswordAuthenticationToken(userDetails, null, authorities);
     }
@@ -230,7 +232,10 @@ public class TokenProvider {
 
         private final Long userId;
         private final String sessionId;
+        /** 권한 등급. ADMIN 이면 직책과 무관하게 ADMIN 이다. 권한 판정에는 이 값을 쓴다. */
         private final UserRole role;
+        /** 직책. 표시와 기록에만 쓴다. users 에 행이 없는 관리자 로그인 계정은 null 이다. */
+        private final UserRole position;
         private final TeamType team;
 
         public CustomUserDetails(
@@ -241,11 +246,28 @@ public class TokenProvider {
                 UserRole role,
                 TeamType team
         ) {
+            this(userId, username, sessionId, authorities, role, role == UserRole.ADMIN ? null : role, team);
+        }
+
+        public CustomUserDetails(
+                Long userId,
+                String username,
+                String sessionId,
+                Collection<? extends GrantedAuthority> authorities,
+                UserRole role,
+                UserRole position,
+                TeamType team
+        ) {
             super(username, "", authorities);
             this.userId = userId;
             this.sessionId = sessionId;
             this.role = role;
+            this.position = position;
             this.team = team;
+        }
+
+        public boolean isAdmin() {
+            return role == UserRole.ADMIN;
         }
     }
 }

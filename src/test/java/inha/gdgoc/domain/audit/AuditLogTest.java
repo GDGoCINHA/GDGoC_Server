@@ -79,6 +79,17 @@ class AuditLogTest {
   }
 
   @Test
+  void ADMIN_이_한_일은_직책과_함께_남는다() throws Exception {
+    User admin = accounts.saveAdmin(UserRole.LEAD);
+
+    changeRole(admin, accounts.save(UserRole.MEMBER), "CORE").andExpect(status().isOk());
+
+    AuditLog log = onlyLogOf(admin);
+    assertThat(log.getActorRole()).isEqualTo(UserRole.LEAD);
+    assertThat(log.isActorAdmin()).isTrue();
+  }
+
+  @Test
   void 유저_목록을_본_것은_남지만_검색어는_남지_않는다() throws Exception {
     User core = accounts.save(UserRole.CORE);
 

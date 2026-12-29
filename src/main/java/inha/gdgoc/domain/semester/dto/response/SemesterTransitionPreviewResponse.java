@@ -12,7 +12,7 @@ import java.util.Map;
  * @param rosterCount 지난 학기 명단으로 남길 인원
  * @param paidWithoutAccountCount 그중 회비를 냈지만 가입하지 않은 인원
  * @param demoted GUEST 가 될 인원 (지금 역할별)
- * @param kept 지금 역할을 유지할 인원 (ORGANIZER·ADMIN)
+ * @param kept 지금 역할을 유지할 인원 (ORGANIZER)
  * @param accepted 새 학기 운영진 합격자
  * @param undecidedCoreApplicationCount 아직 심사가 끝나지 않은 새 학기 운영진 지원서
  * @param closingClubTerms 닫힐 소모임 기수

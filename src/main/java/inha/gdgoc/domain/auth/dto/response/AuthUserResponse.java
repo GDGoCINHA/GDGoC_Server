@@ -12,7 +12,10 @@ public class AuthUserResponse {
     private Long id;
     private String name;
     private String email;
+    /** 직책. 관리자 로그인 계정은 직책이 없어 null 이다. */
     private UserRole userRole;
+    /** 직책과 별개인 최고 권한. */
+    private boolean admin;
     private TeamType team;
     private User.MembershipStatus membershipStatus;
     private String image;
@@ -26,6 +29,7 @@ public class AuthUserResponse {
                 .name(user.getName())
                 .email(user.getEmail())
                 .userRole(user.getUserRole())
+                .admin(user.isAdmin())
                 .team(user.getTeam())
                 .membershipStatus(user.getMembershipStatus())
                 .image(user.getImage())
@@ -37,7 +41,8 @@ public class AuthUserResponse {
                 .id(null)
                 .name(loginId)
                 .email(null)
-                .userRole(UserRole.ADMIN)
+                .userRole(null)
+                .admin(true)
                 .team(null)
                 .membershipStatus(null)
                 .image(null)

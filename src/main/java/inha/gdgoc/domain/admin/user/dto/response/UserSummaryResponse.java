@@ -10,5 +10,6 @@ public record UserSummaryResponse(
         String studentId,
         String email,
         UserRole userRole,
+        boolean admin,
         TeamType team
 ) {}

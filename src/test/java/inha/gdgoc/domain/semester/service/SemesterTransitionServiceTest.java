@@ -25,6 +25,7 @@ import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
+import inha.gdgoc.domain.semester.SemesterFixtures;
 import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest;
 import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest.PreviousRole;
 import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest.Staff;
@@ -134,7 +135,7 @@ class SemesterTransitionServiceTest {
         User core = save("0002", UserRole.CORE, TeamType.TECH);
         User lead = save("0003", UserRole.LEAD, TeamType.HR);
         User organizer = save("0004", UserRole.ORGANIZER, TeamType.HQ);
-        User admin = save("0005", UserRole.ADMIN, null);
+        User adminLead = userRepository.save(SemesterFixtures.admin("0005", UserRole.LEAD, TeamType.BD));
         User guest = save("0006", UserRole.GUEST, null);
 
         transition();
@@ -143,7 +144,9 @@ class SemesterTransitionServiceTest {
 
         assertThat(List.of(member, core, lead, guest)).allSatisfy(user -> assertRole(user, UserRole.GUEST, null));
         assertRole(organizer, UserRole.ORGANIZER, TeamType.HQ);
-        assertRole(admin, UserRole.ADMIN, null);
+        // 직책은 다른 사람과 똑같이 바뀌고 ADMIN 권한만 남는다.
+        assertRole(adminLead, UserRole.GUEST, null);
+        assertThat(userRepository.findById(adminLead.getId()).orElseThrow().getAuthority()).isEqualTo(UserRole.ADMIN);
     }
 
     @Test

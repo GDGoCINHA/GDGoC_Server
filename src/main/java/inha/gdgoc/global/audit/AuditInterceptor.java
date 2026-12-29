@@ -57,7 +57,11 @@ public class AuditInterceptor implements HandlerInterceptor {
             .detail(AuditDetail.currentText())
             .status(status(response, ex));
     if (staff) {
-      entry.actorUserId(actor.getUserId()).actorRole(actor.getRole()).actorTeam(actor.getTeam());
+      entry
+          .actorUserId(actor.getUserId())
+          .actorRole(actor.getPosition())
+          .actorAdmin(actor.isAdmin())
+          .actorTeam(actor.getTeam());
     }
     try {
       auditLogService.record(entry, fallbackName(staff ? actor : null));
