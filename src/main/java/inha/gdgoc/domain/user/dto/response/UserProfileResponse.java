@@ -23,14 +23,17 @@ public record UserProfileResponse(
         List<ActivitySemesterResponse> activitySemesters,
         List<CompletedClubResponse> completedClubs,
         // 지난 학기 부원이 이번 학기에 아직 지원하지 않았으면 이번 학기, 아니면 null.
-        CurrentSemesterResponse reapplySemester
+        CurrentSemesterResponse reapplySemester,
+        // 이번 학기 운영진 지원에 합격하지 않고 지정되었거나 이어서 하는 운영진인지.
+        boolean autoAssignedStaff
 ) {
 
     public static UserProfileResponse from(
             User user,
             List<ActivitySemesterResponse> activitySemesters,
             List<CompletedClubResponse> completedClubs,
-            CurrentSemesterResponse reapplySemester
+            CurrentSemesterResponse reapplySemester,
+            boolean autoAssignedStaff
     ) {
         return new UserProfileResponse(
                 user.getId(),
@@ -45,7 +48,8 @@ public record UserProfileResponse(
                 user.getImage(),
                 activitySemesters,
                 completedClubs,
-                reapplySemester
+                reapplySemester,
+                autoAssignedStaff
         );
     }
 }

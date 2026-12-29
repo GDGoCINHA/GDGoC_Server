@@ -15,6 +15,7 @@ import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreMyApplicationRespo
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.exception.RecruitCoreAlreadyAppliedException;
+import inha.gdgoc.domain.recruit.core.exception.RecruitCoreAlreadyStaffException;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreRoundRepository;
@@ -34,6 +35,8 @@ import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -201,11 +204,23 @@ class RecruitCoreRoundFlowTest {
         assertThat(adminService.getApplicationDetail(firstId, reviewerId).previousApplications()).isEmpty();
     }
 
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"CORE", "LEAD", "ORGANIZER"})
+    void 이미_운영진이면_다음_학기_모집에도_지원할_수_없다(UserRole role) {
+        applicant.changeRole(role);
+
+        assertThat(serviceAt(DECEMBER).checkEligibility(applicant.getId()).reason()).isEqualTo("ALREADY_STAFF");
+        assertThatThrownBy(() -> serviceAt(DECEMBER).prefill(applicant.getId()))
+            .isInstanceOf(RecruitCoreAlreadyStaffException.class);
+        assertThatThrownBy(() -> submitAt(DECEMBER)).isInstanceOf(RecruitCoreAlreadyStaffException.class);
+        assertThat(repository.count()).isZero();
+    }
+
     @Test
     void 합격_처리하면_이전_역할과_팀이_지원서에_남는다() {
+        Long id = submitAt(DECEMBER);
         applicant.changeRole(UserRole.CORE);
         applicant.changeTeam(TeamType.HR);
-        Long id = submitAt(DECEMBER);
 
         accept(id);
 

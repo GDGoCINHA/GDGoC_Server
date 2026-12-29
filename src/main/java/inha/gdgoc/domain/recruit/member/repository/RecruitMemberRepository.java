@@ -36,6 +36,14 @@ public interface RecruitMemberRepository
     List<RecruitMember> findAllPaidByPeople(
             @Param("emails") Collection<String> emails, @Param("studentIds") Collection<String> studentIds);
 
+    /** 그 학기에 이메일(소문자)이나 학번이 같은 지원서. 학번만 같은 사람은 호출한 쪽에서 이름까지 확인한다. */
+    @Query("select r from RecruitMember r where r.admissionSemester = :semester"
+            + " and (lower(r.email) in :emails or r.studentId in :studentIds)")
+    List<RecruitMember> findAllByPeople(
+            @Param("semester") AdmissionSemester semester,
+            @Param("emails") Collection<String> emails,
+            @Param("studentIds") Collection<String> studentIds);
+
     /**
      * 마이페이지에서 본인의 <b>이번 학기</b> 지원서를 찾을 때 쓴다.
      *

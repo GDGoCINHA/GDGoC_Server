@@ -8,6 +8,7 @@ import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberM
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.PAYMENT_MARKED_COMPLETE_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.PAYMENT_MARKED_INCOMPLETE_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.PHONE_NUMBER_DUPLICATION_CHECK_SUCCESS;
+import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.STAFF_LIST_RETRIEVED_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.STUDENT_ID_DUPLICATION_CHECK_SUCCESS;
 
 import inha.gdgoc.domain.recruit.member.dto.request.CheckEmailRequest;
@@ -21,10 +22,12 @@ import inha.gdgoc.domain.recruit.member.dto.response.CheckStudentIdResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberPeriodResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
+import inha.gdgoc.domain.recruit.member.dto.response.StaffMemberResponse;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.resource.dto.response.PresignedUploadResponse;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberPeriodService;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
+import inha.gdgoc.domain.recruit.member.service.StaffMemberService;
 import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.dto.response.ApiResponse;
@@ -84,6 +87,7 @@ public class RecruitMemberController {
                     + "T(inha.gdgoc.domain.user.enums.UserRole).CORE))";
 
     private final RecruitMemberService recruitMemberService;
+    private final StaffMemberService staffMemberService;
     private final RecruitMemberPeriodService recruitMemberPeriodService;
     private final AccessGuard accessGuard;
 
@@ -203,6 +207,38 @@ public class RecruitMemberController {
         SpecifiedMemberResponse response = recruitMemberService.findMyApplication(me.getUserId());
 
         return ResponseEntity.ok(ApiResponse.ok(MEMBER_RETRIEVED_SUCCESS, response));
+    }
+
+    @Operation(
+            summary = "부원 지원서가 없는 이번 학기 운영진 조회",
+            description = "지원자 목록에 나오지 않는 CORE·LEAD·ORGANIZER 입니다. 이름순으로 전부 반환합니다.",
+            security = {@SecurityRequirement(name = "BearerAuth")}
+    )
+    @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("운영진 명단 열람")
+    @GetMapping("/staff")
+    public ResponseEntity<ApiResponse<List<StaffMemberResponse>, Void>> getStaff() {
+        return ResponseEntity.ok(ApiResponse.ok(STAFF_LIST_RETRIEVED_SUCCESS, staffMemberService.findAll()));
+    }
+
+    @Operation(
+            summary = "운영진 입금 상태 변경",
+            description = "부원 지원서가 없는 운영진의 이번 학기 회비입니다. 역할은 바뀌지 않습니다.",
+            security = {@SecurityRequirement(name = "BearerAuth")}
+    )
+    @PreAuthorize(LEAD_OR_HR_RULE)
+    @AuditAction("운영진 회비 납부 처리")
+    @PatchMapping("/staff/{userId}/payment")
+    public ResponseEntity<ApiResponse<Void, Void>> updateStaffPayment(
+            @PathVariable Long userId,
+            @RequestBody PaymentUpdateRequest paymentUpdateRequest
+    ) {
+        staffMemberService.updatePayment(userId, paymentUpdateRequest.isPayed());
+
+        return ResponseEntity.ok(ApiResponse.ok(
+                paymentUpdateRequest.isPayed()
+                        ? PAYMENT_MARKED_COMPLETE_SUCCESS
+                        : PAYMENT_MARKED_INCOMPLETE_SUCCESS));
     }
 
     @Operation(summary = "특정 멤버 가입 신청서 조회", security = {@SecurityRequirement(name = "BearerAuth")})
