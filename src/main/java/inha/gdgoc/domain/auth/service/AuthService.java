@@ -1,9 +1,5 @@
 package inha.gdgoc.domain.auth.service;
 
-import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
-import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
-import com.google.api.client.http.javanet.NetHttpTransport;
-import com.google.api.client.json.gson.GsonFactory;
 import inha.gdgoc.domain.auth.dto.GoogleUserInfo;
 import inha.gdgoc.domain.auth.dto.request.SignupRequest;
 import inha.gdgoc.domain.auth.dto.response.AuthUserResponse;
@@ -24,14 +20,10 @@ import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import inha.gdgoc.global.security.AccessGuard;
 import inha.gdgoc.global.util.MajorNormalizer;
 import inha.gdgoc.domain.semester.service.CurrentSemesterService;
-import java.io.IOException;
-import java.security.GeneralSecurityException;
 import java.time.Duration;
-import java.util.Collections;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -57,23 +49,14 @@ public class AuthService {
   private final MajorNormalizer majorNormalizer;
   private final RecruitMemberRepository recruitMemberRepository;
   private final CurrentSemesterService currentSemesterService;
-
-  @Value("${google.client-id}")
-  private String googleClientId;
+  private final GoogleTokenVerifier googleTokenVerifier;
 
   // 로그인
     @Transactional
     public Object login(String idToken) {
       log.info("로그인 시도 - ID Token 존재 여부: {}", (idToken != null && !idToken.isBlank()));
-      //  Google ID Token 검증
-      GoogleUserInfo googleUser = verifyGoogleToken(idToken);
+      GoogleUserInfo googleUser = googleTokenVerifier.verify(idToken);
       log.info("Google 토큰 검증 성공 - Email: {}, Sub: {}", googleUser.getEmail(), googleUser.getSub());
-  
-      // 도메인 검증 (인하대 메일만 허용)
-      if (!googleUser.getEmail().endsWith("@inha.edu")) {
-        log.warn("허용되지 않은 도메인 로그인 시도: {}", googleUser.getEmail());
-        throw new IllegalArgumentException("인하대학교(@inha.edu) 계정만 이용 가능합니다.");
-      }
   
       //  DB에서 유저 조회 (OAuth Subject 기준)
       User user = userRepository.findByOauthSubject(googleUser.getSub()).orElse(null);
@@ -99,9 +82,18 @@ public class AuthService {
       TokenDto tokens = generateTokens(user);
       return LoginSuccessResponse.of(tokens, AuthUserResponse.from(user));
     }
-  // 회원가입
+  /**
+   * 회원가입.
+   *
+   * <p>식별자·이메일·사진은 검증한 구글 토큰에서만 읽는다. 요청 본문의 값은 쓰지 않는다.
+   */
   @Transactional
   public LoginSuccessResponse signup(SignupRequest request) {
+    GoogleUserInfo googleUser = googleTokenVerifier.verify(request.getIdToken());
+    if (userRepository.findByOauthSubject(googleUser.getSub()).isPresent()) {
+      throw new IllegalArgumentException("이미 가입한 계정입니다. 다시 로그인해 주세요.");
+    }
+
     // 학번 중복 체크
     if (userRepository.existsByStudentId(request.getStudentId())) {
       throw new IllegalArgumentException("이미 존재하는 학번입니다.");
@@ -116,13 +108,13 @@ public class AuthService {
     // 유저 엔티티 생성 및 저장
     User newUser =
         User.builder()
-            .oauthSubject(request.getOauthSubject()) // 구글 sub
-            .email(request.getEmail())
+            .oauthSubject(googleUser.getSub())
+            .email(googleUser.getEmail())
             .name(request.getName())
             .studentId(request.getStudentId())
             .major(majorNormalizer.normalize(request.getMajor()))
             .phoneNumber(cleanPhone)
-            .image(request.getImage())
+            .image(googleUser.getPicture())
             // Role(GUEST), Status(PENDING) 등은 User 엔티티 생성자에서 기본값 처리됨
             .build();
 
@@ -284,29 +276,6 @@ public class AuthService {
     return new TokenDto(accessToken, refreshToken);
   }
 
-  // Google ID Token 검증
-  private GoogleUserInfo verifyGoogleToken(String idTokenString) {
-    try {
-      GoogleIdTokenVerifier verifier =
-          new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), new GsonFactory())
-              .setAudience(Collections.singletonList(googleClientId))
-              .setIssuers(java.util.Arrays.asList("https://accounts.google.com", "accounts.google.com"))
-              .build();
-
-      GoogleIdToken idToken = verifier.verify(idTokenString);
-
-      if (idToken != null) {
-        GoogleIdToken.Payload payload = idToken.getPayload();
-        return buildGoogleUserInfo(payload);
-      } else {
-        throw new IllegalArgumentException("유효하지 않은 토큰입니다.");
-      }
-    } catch (GeneralSecurityException | IOException e) {
-      log.error("Google Token Verification Failed", e);
-      throw new IllegalArgumentException("토큰 검증 실패", e);
-    }
-  }
-
   private void storeRefreshSession(String refreshToken, RefreshSession session) {
     redisTemplate
         .opsForValue()
@@ -378,54 +347,9 @@ public class AuthService {
 
   public record RefreshResult(String accessToken, AuthUserResponse user) {}
 
-  private GoogleUserInfo buildGoogleUserInfo(GoogleIdToken.Payload payload) {
-    String fullName = (String) payload.get("name");
-    String givenName = (String) payload.get("given_name");
-    String familyName = (String) payload.get("family_name");
-
-    NameParts parts = deriveNameParts(fullName);
-
-    String resolvedGiven = hasText(givenName) ? givenName : parts.givenName();
-    String resolvedFamily = hasText(familyName) ? familyName : parts.familyName();
-
-    return GoogleUserInfo.builder()
-        .sub(payload.getSubject())
-        .email(payload.getEmail())
-        .name(fullName)
-        .givenName(resolvedGiven)
-        .familyName(resolvedFamily)
-        .picture((String) payload.get("picture"))
-        .build();
-  }
-
-  private NameParts deriveNameParts(String rawName) {
-    if (!hasText(rawName)) {
-      return new NameParts("", "");
-    }
-    String trimmed = rawName.trim();
-
-    if (trimmed.contains(" ")) {
-      String[] tokens = trimmed.split("\\s+");
-      if (tokens.length == 1) {
-        return new NameParts("", tokens[0]);
-      }
-      String given = tokens[tokens.length - 1];
-      String family = String.join(" ", java.util.Arrays.copyOf(tokens, tokens.length - 1)).trim();
-      return new NameParts(family, given);
-    }
-
-    if (trimmed.length() >= 2) {
-      return new NameParts(trimmed.substring(0, 1), trimmed.substring(1));
-    }
-
-    return new NameParts(trimmed, "");
-  }
-
   private boolean hasText(String value) {
     return value != null && !value.trim().isEmpty();
   }
-
-  private record NameParts(String familyName, String givenName) {}
 
   @Transactional(readOnly = true)
   public LoginSuccessResponse adminLogin(String adminId, String password) {
