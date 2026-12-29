@@ -14,6 +14,8 @@ import java.util.Map;
  *
  * <p>질문은 운영 페이지에서 바뀌므로 답변을 {@code answers} 로 받는다. {@code motivation} 등 네 칸은 양식이
  * 고정이던 때의 화면이 보내는 값이다. 어느 쪽이든 필수 여부는 저장된 양식으로 검사한다.
+ *
+ * <p>{@code teamAnswers} 는 희망 팀의 질문에 단 답변이다. 공통 질문과 id 가 겹쳐도 섞이지 않게 따로 받는다.
  */
 public record RecruitCoreApplicationCreateRequest(
     @Valid @NotNull RecruitCoreApplicationSnapshotRequest snapshot,
@@ -24,7 +26,9 @@ public record RecruitCoreApplicationCreateRequest(
     String pledge,
     @NotNull @Size(min = 0) List<@NotBlank String> fileUrls,
     Integer formRevision,
-    Map<String, Object> answers
+    Map<String, Object> answers,
+    Integer teamFormRevision,
+    Map<String, Object> teamAnswers
 ) {
 
     /** 질문 id 로 찾는 답변. 예전 네 칸의 이름은 기본 양식의 질문 id 와 같다. */
@@ -38,6 +42,10 @@ public record RecruitCoreApplicationCreateRequest(
         putIfPresent(legacy, "strengths", strengths);
         putIfPresent(legacy, "pledge", pledge);
         return legacy;
+    }
+
+    public Map<String, Object> teamAnswersByQuestionId() {
+        return teamAnswers == null ? Map.of() : teamAnswers;
     }
 
     private static void putIfPresent(Map<String, Object> target, String questionId, String value) {

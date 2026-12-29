@@ -7,8 +7,10 @@ import inha.gdgoc.domain.recruit.common.enums.RecruitType;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitGuidePayload;
 import inha.gdgoc.domain.recruit.form.dto.response.RecruitDocumentResponse;
+import inha.gdgoc.domain.recruit.form.dto.response.RecruitTeamFormResponse;
 import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.global.dto.response.ApiResponse;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +29,12 @@ public class RecruitDocumentController {
     public ResponseEntity<ApiResponse<RecruitDocumentResponse<RecruitFormPayload>, Void>> getCoreForm() {
         return ResponseEntity.ok(
             ApiResponse.ok(RECRUIT_FORM_RETRIEVED, recruitDocumentService.getForm(RecruitType.CORE)));
+    }
+
+    /** 지원자가 팀을 고르는 순간 질문이 보이도록 모든 팀의 질문을 한 번에 준다. */
+    @GetMapping("/core/form/teams")
+    public ResponseEntity<ApiResponse<List<RecruitTeamFormResponse>, Void>> getCoreTeamForms() {
+        return ResponseEntity.ok(ApiResponse.ok(RECRUIT_FORM_RETRIEVED, recruitDocumentService.getTeamForms()));
     }
 
     @GetMapping("/member/form")

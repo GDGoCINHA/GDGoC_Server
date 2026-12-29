@@ -8,19 +8,24 @@ import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormQuestion;
 import inha.gdgoc.domain.recruit.form.dto.RecruitGuidePayload;
+import inha.gdgoc.domain.recruit.form.dto.RecruitTeamFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.response.RecruitDocumentResponse;
+import inha.gdgoc.domain.recruit.form.dto.response.RecruitTeamFormResponse;
 import inha.gdgoc.domain.recruit.form.entity.RecruitDocument;
 import inha.gdgoc.domain.recruit.form.enums.RecruitDocumentKind;
 import inha.gdgoc.domain.recruit.form.exception.RecruitFormErrorCode;
 import inha.gdgoc.domain.recruit.form.repository.RecruitDocumentRepository;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.global.exception.BusinessException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -35,6 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 public class RecruitDocumentService {
+
+    private static final RecruitTeamFormPayload NO_TEAM_QUESTIONS = new RecruitTeamFormPayload(List.of());
 
     private final RecruitDocumentRepository repository;
     private final ObjectMapper objectMapper;
@@ -60,6 +67,21 @@ public class RecruitDocumentService {
             RecruitDocumentKind.formOf(recruitType), RecruitFormPayload.class, defaultForms.get(recruitType));
     }
 
+    /** 모든 팀의 질문. 아직 만들지 않은 팀도 빈 채로 들어 있다. */
+    @Transactional(readOnly = true)
+    public List<RecruitTeamFormResponse> getTeamForms() {
+        List<RecruitDocumentKind> kinds = Arrays.stream(TeamType.values()).map(RecruitDocumentKind::formOf).toList();
+        Map<RecruitDocumentKind, RecruitDocument> saved = repository.findAllById(kinds).stream()
+            .collect(Collectors.toMap(RecruitDocument::getKind, Function.identity()));
+        return Arrays.stream(TeamType.values())
+            .map(team -> {
+                RecruitDocumentResponse<RecruitTeamFormPayload> form = toResponse(
+                    saved.get(RecruitDocumentKind.formOf(team)), RecruitTeamFormPayload.class, NO_TEAM_QUESTIONS);
+                return new RecruitTeamFormResponse(team, form.revision(), form.content());
+            })
+            .toList();
+    }
+
     @Transactional(readOnly = true)
     public RecruitDocumentResponse<RecruitGuidePayload> getGuide() {
         return read(RecruitDocumentKind.GUIDE, RecruitGuidePayload.class, defaultGuide);
@@ -71,6 +93,13 @@ public class RecruitDocumentService {
         RecruitType recruitType, int revision, RecruitFormPayload form, Long updatedBy) {
         RecruitFormValidator.validate(recruitType, form);
         return write(RecruitDocumentKind.formOf(recruitType), revision, form, updatedBy);
+    }
+
+    @Transactional
+    public RecruitDocumentResponse<RecruitTeamFormPayload> saveTeamForm(
+        TeamType team, int revision, RecruitTeamFormPayload form, Long updatedBy) {
+        RecruitFormValidator.validate(form);
+        return write(RecruitDocumentKind.formOf(team), revision, form, updatedBy);
     }
 
     @Transactional
@@ -90,33 +119,70 @@ public class RecruitDocumentService {
     public List<RecruitFormAnswer> acceptAnswers(
         RecruitType recruitType, Integer revision, Map<String, Object> submitted, Long applicantId) {
         RecruitDocumentResponse<RecruitFormPayload> form = getForm(recruitType);
-        List<RecruitFormQuestion> questions = form.content().questions();
-        boolean seenOtherForm = revision != null && revision != form.revision();
-        boolean answeredRemovedQuestion = submitted.keySet().stream()
-            .anyMatch(id -> questions.stream().noneMatch(question -> question.id().equals(id)));
-        if (seenOtherForm || answeredRemovedQuestion) {
+        if (revision != null && revision != form.revision()) {
             throw new BusinessException(RecruitFormErrorCode.FORM_CHANGED);
         }
-
         String fileKeyPrefix = S3KeyType.recruitForm.prefixOf(applicantId);
         // 예전 화면은 면접 일시를 고르는 칸을 그리지 못한다. 그 화면에서 낸 지원서까지 막지 않는다.
         RecruitAnswerContext context = revision == null
             ? RecruitAnswerContext.withoutInterview(fileKeyPrefix)
             : RecruitAnswerContext.of(fileKeyPrefix, periodReader.findNotice(recruitType));
+        return validateAnswers(form.content().questions(), submitted, context, null);
+    }
 
-        // 답하지 않은 질문도 남긴다. 심사할 때 질문이 없었던 것과 답하지 않은 것이 구분된다.
-        List<RecruitFormAnswer> answers = new ArrayList<>();
-        for (RecruitFormQuestion question : questions) {
-            Object value = RecruitAnswerValidator.validate(question, submitted.get(question.id()), context);
-            answers.add(new RecruitFormAnswer(question.id(), question.type(), question.label(), value));
+    /**
+     * 희망 팀의 질문에 단 답변을 {@link #acceptAnswers} 와 같은 규칙으로 검사한다.
+     *
+     * @param revision 지원자가 본 팀 질문의 판 번호. 팀 질문을 그리지 못하는 예전 화면이면 null
+     */
+    @Transactional(readOnly = true)
+    public List<RecruitFormAnswer> acceptTeamAnswers(
+        TeamType team, Integer revision, Map<String, Object> submitted, Long applicantId) {
+        RecruitDocumentResponse<RecruitTeamFormPayload> form = getTeamForm(team);
+        List<RecruitFormQuestion> questions = form.content().questions();
+        boolean seenCurrentForm = revision == null ? questions.isEmpty() : revision == form.revision();
+        if (!seenCurrentForm) {
+            throw new BusinessException(RecruitFormErrorCode.FORM_CHANGED);
         }
-        return List.copyOf(answers);
+        RecruitAnswerContext context =
+            RecruitAnswerContext.withoutInterview(S3KeyType.recruitForm.prefixOf(applicantId));
+        return validateAnswers(questions, submitted, context, team);
+    }
+
+    /** 답하지 않은 질문도 남긴다. 심사할 때 질문이 없었던 것과 답하지 않은 것이 구분된다. */
+    private static List<RecruitFormAnswer> validateAnswers(
+        List<RecruitFormQuestion> questions,
+        Map<String, Object> submitted,
+        RecruitAnswerContext context,
+        TeamType team) {
+        boolean answeredRemovedQuestion = submitted.keySet().stream()
+            .anyMatch(id -> questions.stream().noneMatch(question -> question.id().equals(id)));
+        if (answeredRemovedQuestion) {
+            throw new BusinessException(RecruitFormErrorCode.FORM_CHANGED);
+        }
+        return questions.stream()
+            .map(question -> new RecruitFormAnswer(
+                question.id(),
+                question.type(),
+                question.label(),
+                RecruitAnswerValidator.validate(question, submitted.get(question.id()), context),
+                team))
+            .toList();
+    }
+
+    private RecruitDocumentResponse<RecruitTeamFormPayload> getTeamForm(TeamType team) {
+        return read(RecruitDocumentKind.formOf(team), RecruitTeamFormPayload.class, NO_TEAM_QUESTIONS);
     }
 
     private <T> RecruitDocumentResponse<T> read(RecruitDocumentKind kind, Class<T> type, T defaultContent) {
-        return repository.findById(kind)
-            .map(document -> new RecruitDocumentResponse<>(document.getRevision(), deserialize(document, type)))
-            .orElseGet(() -> new RecruitDocumentResponse<>(0, defaultContent));
+        return toResponse(repository.findById(kind).orElse(null), type, defaultContent);
+    }
+
+    /** @param document 아직 저장한 적이 없으면 null */
+    private <T> RecruitDocumentResponse<T> toResponse(RecruitDocument document, Class<T> type, T defaultContent) {
+        return document == null
+            ? new RecruitDocumentResponse<>(0, defaultContent)
+            : new RecruitDocumentResponse<>(document.getRevision(), deserialize(document, type));
     }
 
     private <T> RecruitDocumentResponse<T> write(

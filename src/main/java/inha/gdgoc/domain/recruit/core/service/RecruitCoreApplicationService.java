@@ -27,11 +27,13 @@ import inha.gdgoc.domain.resource.exception.ResourceErrorCode;
 import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
+import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.domain.user.repository.UserRepository;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
 import inha.gdgoc.global.util.MajorNormalizer;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import java.time.Clock;
 import java.time.Instant;
@@ -196,8 +198,9 @@ public class RecruitCoreApplicationService {
         if (!fileUrls.stream().allMatch(key -> key.startsWith(ownPrefix))) {
             throw new ResourceException(ResourceErrorCode.INVALID_FILE_KEY);
         }
-        List<RecruitFormAnswer> formAnswers = recruitDocumentService.acceptAnswers(
+        List<RecruitFormAnswer> commonAnswers = recruitDocumentService.acceptAnswers(
             RecruitType.CORE, request.formRevision(), request.answersByQuestionId(), userId);
+        List<RecruitFormAnswer> teamAnswers = acceptTeamAnswers(userId, request);
         String cleanPhone = request.snapshot().phone().replaceAll("[^0-9]", "");
         RecruitCoreApplication application = RecruitCoreApplication.builder()
             .user(user)
@@ -209,12 +212,12 @@ public class RecruitCoreApplicationService {
             .major(majorNormalizer.normalize(request.snapshot().major()))
             .email(request.snapshot().email())
             .team(request.team())
-            .formAnswers(formAnswers)
+            .formAnswers(Stream.concat(commonAnswers.stream(), teamAnswers.stream()).toList())
             // 아래 네 칸은 배포를 되돌려도 답변이 보이도록 함께 채운다. 화면은 formAnswers 를 읽는다.
-            .motivation(textOf(formAnswers, "motivation"))
-            .wish(textOf(formAnswers, "wish"))
-            .strengths(textOf(formAnswers, "strengths"))
-            .pledge(textOf(formAnswers, "pledge"))
+            .motivation(textOf(commonAnswers, "motivation"))
+            .wish(textOf(commonAnswers, "wish"))
+            .strengths(textOf(commonAnswers, "strengths"))
+            .pledge(textOf(commonAnswers, "pledge"))
             .fileUrls(fileUrls)
             .resultStatus(RecruitCoreResultStatus.SUBMITTED)
             .build();
@@ -223,6 +226,14 @@ public class RecruitCoreApplicationService {
         log.info("[recruit-core] 지원 완료 - applicationId={}, userId={}, session={}, round={}, studentId={}, name={}, team={}",
             saved.getId(), userId, session, saved.getRound(), saved.getStudentId(), saved.getName(), saved.getTeam());
         return RecruitCoreApplicationCreateResponse.from(saved);
+    }
+
+    private List<RecruitFormAnswer> acceptTeamAnswers(Long userId, RecruitCoreApplicationCreateRequest request) {
+        TeamType team = TeamType.fromOrNull(request.team());
+        return team == null
+            ? List.of()
+            : recruitDocumentService.acceptTeamAnswers(
+                team, request.teamFormRevision(), request.teamAnswersByQuestionId(), userId);
     }
 
     @Transactional(readOnly = true)

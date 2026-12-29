@@ -3,6 +3,7 @@ package inha.gdgoc.domain.recruit.form.service;
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormPayload;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormQuestion;
+import inha.gdgoc.domain.recruit.form.dto.RecruitTeamFormPayload;
 import inha.gdgoc.domain.recruit.form.enums.RecruitQuestionSetting;
 import inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType;
 import inha.gdgoc.domain.recruit.form.exception.RecruitFormErrorCode;
@@ -17,14 +18,23 @@ final class RecruitFormValidator {
     private RecruitFormValidator() {}
 
     static void validate(RecruitType recruitType, RecruitFormPayload form) {
+        // 부원은 면접이 없어 고를 기간도 없다.
+        validateQuestions(form.questions(), recruitType == RecruitType.CORE);
+    }
+
+    /** 면접 가능 일시는 팀과 상관없이 한 번만 묻는다. */
+    static void validate(RecruitTeamFormPayload form) {
+        validateQuestions(form.questions(), false);
+    }
+
+    private static void validateQuestions(List<RecruitFormQuestion> questions, boolean allowInterviewTime) {
         Set<String> ids = new HashSet<>();
-        for (RecruitFormQuestion question : form.questions()) {
+        for (RecruitFormQuestion question : questions) {
             if (!ids.add(question.id())) {
                 throw invalid(question, "질문 ID가 겹칩니다.");
             }
-            // 부원은 면접이 없어 고를 기간도 없다.
-            if (question.type() == RecruitQuestionType.INTERVIEW_TIME && recruitType != RecruitType.CORE) {
-                throw invalid(question, "운영진 지원서에서만 쓸 수 있는 유형입니다.");
+            if (question.type() == RecruitQuestionType.INTERVIEW_TIME && !allowInterviewTime) {
+                throw invalid(question, "운영진 지원서의 공통 질문에서만 쓸 수 있는 유형입니다.");
             }
             validateSettings(question);
             validateChoice(question);
