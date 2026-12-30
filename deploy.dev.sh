@@ -2,6 +2,9 @@
 # shellcheck disable=SC2164
 cd /home/ubuntu/gdgoc-be-app-dev
 
+# DB 비밀번호 등이 들어 있다. 배포할 때마다 새로 풀리므로 매번 소유자만 읽게 한다.
+chmod 600 .env
+
 # Docker & Docker Compose가 설치되어 있는지 확인
 if ! [ -x "$(command -v docker)" ]; then
   echo "Docker가 설치되어 있지 않습니다. 설치 중..."
