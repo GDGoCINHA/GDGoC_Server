@@ -12,7 +12,6 @@ import inha.gdgoc.domain.resource.exception.ResourceErrorCode;
 import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.recruit.member.dto.request.ApplicationRequest;
-import inha.gdgoc.domain.recruit.member.dto.request.RecruitMemberMemoRequest;
 import inha.gdgoc.domain.recruit.member.dto.request.RecruitMemberRequest;
 import inha.gdgoc.domain.recruit.member.dto.response.CheckEmailResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.CheckPhoneNumberResponse;
@@ -28,7 +27,6 @@ import inha.gdgoc.domain.recruit.member.enums.InputType;
 import inha.gdgoc.domain.recruit.member.enums.SurveyType;
 import inha.gdgoc.domain.recruit.member.exception.RecruitMemberException;
 import inha.gdgoc.domain.recruit.member.repository.AnswerRepository;
-import inha.gdgoc.domain.recruit.member.repository.RecruitMemberMemoRepository;
 import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -66,7 +64,6 @@ public class RecruitMemberService {
     private static final List<String> FIXED_QUESTION_IDS = List.of("gdgInterest", "gdgWish", "gdgFeedback");
 
     private final RecruitMemberRepository recruitMemberRepository;
-    private final RecruitMemberMemoRepository recruitMemberMemoRepository;
     private final UserRepository userRepository;
     private final AnswerRepository answerRepository;
     private final ObjectMapper objectMapper;
@@ -185,23 +182,6 @@ public class RecruitMemberService {
                 fileSize
         );
         return new PresignedUploadResponse(presignedUpload.key(), presignedUpload.uploadUrl());
-    }
-
-    /** 모집 알림 신청. 중복은 같은 학기 모집 안에서만 본다 — 지난 학기 부원도 다음 모집 알림을 받을 수 있다. */
-    @Transactional
-    public void addRecruitMemberMemo(RecruitMemberMemoRequest recruitMemberMemoRequest) {
-        String cleanPhone = normalizePhoneNumber(recruitMemberMemoRequest.getPhoneNumber());
-        AdmissionSemester semester = currentSemesterService.upcomingRecruitment();
-        boolean alreadyApplied =
-                recruitMemberRepository.existsByPhoneNumberAndAdmissionSemester(cleanPhone, semester);
-        boolean alreadyMemoRequested =
-                recruitMemberMemoRepository.existsByPhoneNumberAndSemester(cleanPhone, semester);
-
-        if (alreadyApplied || alreadyMemoRequested) {
-            throw new RecruitMemberException(RECRUIT_MEMBER_ALREADY_APPLIED);
-        }
-
-        recruitMemberMemoRepository.save(recruitMemberMemoRequest.toEntity(semester));
     }
 
     // 중복 확인 3종은 전부 이번 학기만 본다. 전역으로 보면 지난 학기 지원자가

@@ -51,6 +51,7 @@ public class AuthService {
   private final RecruitMemberRepository recruitMemberRepository;
   private final CurrentSemesterService currentSemesterService;
   private final GoogleTokenVerifier googleTokenVerifier;
+  private final AdminLoginLimiter adminLoginLimiter;
 
   // 로그인
     @Transactional
@@ -354,21 +355,20 @@ public class AuthService {
   }
 
   @Transactional(readOnly = true)
-  public LoginSuccessResponse adminLogin(String adminId, String password) {
+  public LoginSuccessResponse adminLogin(String adminId, String password, String address) {
     if (!hasText(adminId) || !hasText(password)) {
       throw new IllegalArgumentException("관리자 아이디/비밀번호를 입력해 주세요.");
     }
 
-    var credential = adminCredentialRepository.findByLoginId(adminId.trim())
-            .orElseThrow(() -> new IllegalArgumentException("관리자 계정을 찾을 수 없습니다."));
+    String loginId = adminId.trim();
+    adminLoginLimiter.countAttempt(address, loginId);
 
-    if (!credential.isEnabled()) {
-      throw new IllegalArgumentException("비활성화된 관리자 계정입니다.");
-    }
-
-    if (!passwordEncoder.matches(password, credential.getPasswordHash())) {
-      throw new IllegalArgumentException("관리자 아이디 또는 비밀번호가 올바르지 않습니다.");
-    }
+    // 없는 아이디·꺼진 계정·틀린 비밀번호를 같은 말로 답한다. 나눠 답하면 아이디를 알아낼 수 있다.
+    var credential = adminCredentialRepository.findByLoginId(loginId)
+            .filter(AdminCredential::isEnabled)
+            .filter(found -> passwordEncoder.matches(password, found.getPasswordHash()))
+            .orElseThrow(() -> new IllegalArgumentException("관리자 아이디 또는 비밀번호가 올바르지 않습니다."));
+    adminLoginLimiter.clearAddress(address);
 
     AuditDetail.actor(credential.getLoginId());
     TokenDto tokens = generateAdminTokens(credential);

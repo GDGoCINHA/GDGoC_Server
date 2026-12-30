@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import inha.gdgoc.domain.audit.entity.AuditLog;
 import inha.gdgoc.domain.audit.repository.AuditLogRepository;
+import inha.gdgoc.domain.auth.service.AdminLoginLimiter;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -29,6 +30,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -45,6 +47,9 @@ class AuditLogTest {
   @Autowired private AccessTokens accounts;
   @Autowired private UserRepository userRepository;
   @MockitoSpyBean private AuditLogRepository auditLogRepository;
+
+  /** 시도 횟수를 Redis 에 센다. 테스트 환경에는 Redis 가 없어 대체한다. */
+  @MockitoBean private AdminLoginLimiter adminLoginLimiter;
 
   @Test
   void 역할을_바꾸면_누가_누구를_어떻게_바꿨는지_남는다() throws Exception {

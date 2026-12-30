@@ -6,7 +6,6 @@ import inha.gdgoc.domain.user.enums.DevRole;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.global.entity.BaseEntity;
-import inha.gdgoc.global.util.EncryptUtil;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;

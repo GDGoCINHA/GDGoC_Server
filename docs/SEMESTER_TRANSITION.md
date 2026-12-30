@@ -101,7 +101,7 @@ SELECT user_role, count(*) FROM users GROUP BY user_role;
 
 ```sql
 ALTER TABLE meetings ALTER COLUMN semester_code DROP NOT NULL;
-ALTER TABLE recruit_member_memo ALTER COLUMN semester DROP NOT NULL;
+ALTER TABLE recruit_member_alert ALTER COLUMN semester DROP NOT NULL;
 ```
 
 다시 배포하기 전에 비어 있는 값을 채우고 `SET NOT NULL`로 되돌린다.

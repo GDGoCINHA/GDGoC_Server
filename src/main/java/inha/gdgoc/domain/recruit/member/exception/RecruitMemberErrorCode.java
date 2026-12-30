@@ -16,6 +16,9 @@ public enum RecruitMemberErrorCode implements ErrorCode {
 
     // 409 CONFLICT
     RECRUIT_MEMBER_ALREADY_APPLIED(HttpStatus.CONFLICT, "이미 지원을 완료하였습니다."),
+    RECRUIT_MEMBER_ALERT_ALREADY_REQUESTED(HttpStatus.CONFLICT, "이미 신청한 알림입니다."),
+    RECRUIT_MEMBER_ALERT_UNAVAILABLE(
+            HttpStatus.CONFLICT, "지금은 신청할 수 없는 알림입니다. 지원 페이지에서 다시 확인해 주세요."),
     RECRUIT_MEMBER_ALREADY_STAFF(HttpStatus.CONFLICT, "이미 운영진이라 부원으로 지원할 수 없습니다."),
 
     // 404 NOT FOUND

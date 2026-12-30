@@ -41,13 +41,14 @@ import inha.gdgoc.domain.core.attendance.enums.AttendanceStatus;
 import inha.gdgoc.domain.core.attendance.repository.AttendanceRecordRepository;
 import inha.gdgoc.domain.core.attendance.repository.MeetingRepository;
 import inha.gdgoc.domain.core.attendance.service.CoreAttendanceService;
+import inha.gdgoc.domain.recruit.member.alert.dto.request.RecruitMemberAlertRequest;
+import inha.gdgoc.domain.recruit.member.alert.enums.RecruitMemberAlertType;
+import inha.gdgoc.domain.recruit.member.alert.repository.RecruitMemberAlertRepository;
+import inha.gdgoc.domain.recruit.member.alert.service.RecruitMemberAlertService;
 import inha.gdgoc.domain.recruit.member.controller.RecruitMemberController;
-import inha.gdgoc.domain.recruit.member.dto.request.RecruitMemberMemoRequest;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
-import inha.gdgoc.domain.recruit.member.repository.RecruitMemberMemoRepository;
 import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
-import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.semester.dto.request.SemesterTransitionRequest;
 import inha.gdgoc.domain.semester.entity.Semester;
@@ -110,8 +111,8 @@ class ClosedSemesterAccessTest {
     @Autowired private MeetingRepository meetingRepository;
     @Autowired private AttendanceRecordRepository attendanceRecordRepository;
     @Autowired private RecruitMemberRepository recruitMemberRepository;
-    @Autowired private RecruitMemberMemoRepository memoRepository;
-    @Autowired private RecruitMemberService recruitMemberService;
+    @Autowired private RecruitMemberAlertRepository alertRepository;
+    @Autowired private RecruitMemberAlertService alertService;
     @Autowired private RecruitMemberController recruitMemberController;
     @MockitoBean private S3Service s3Service;
 
@@ -281,16 +282,16 @@ class ClosedSemesterAccessTest {
     @Test
     void 지난_학기에_지원했거나_신청한_사람도_새_학기_알림을_신청할_수_있다() {
         recruitMemberRepository.save(application("0001", OLD, true));
-        RecruitMemberMemoRequest request = memo("010-0000-0001");
+        RecruitMemberAlertRequest request = alertRequest("010-0000-0001");
         transition();
 
-        recruitMemberService.addRecruitMemberMemo(request);
+        alertService.request(request);
 
-        assertThat(memoRepository.findAll())
-            .filteredOn(memo -> memo.getPhoneNumber().equals("01000000001"))
+        assertThat(alertRepository.findAll())
+            .filteredOn(alert -> alert.getPhoneNumber().equals("01000000001"))
             .singleElement()
-            .satisfies(memo -> assertThat(memo.getSemester().isBefore(NEW)).isFalse());
-        assertThatThrownBy(() -> recruitMemberService.addRecruitMemberMemo(request))
+            .satisfies(alert -> assertThat(alert.getSemester().isBefore(NEW)).isFalse());
+        assertThatThrownBy(() -> alertService.request(request))
             .hasFieldOrProperty("errorCode");
     }
 
@@ -320,13 +321,14 @@ class ClosedSemesterAccessTest {
         return new ClubUpdateRequest(null, null, null, null, null, null, null, null, null, null, null);
     }
 
-    private static RecruitMemberMemoRequest memo(String phoneNumber) {
-        RecruitMemberMemoRequest request = new RecruitMemberMemoRequest();
+    private static RecruitMemberAlertRequest alertRequest(String phoneNumber) {
+        RecruitMemberAlertRequest request = new RecruitMemberAlertRequest();
         request.setName("홍길동");
         request.setPhoneNumber(phoneNumber);
         request.setEmail("hong@inha.edu");
         request.setPrivacyAgreement(true);
-        request.setFreshmanMemoAgreement(true);
+        request.setAlertAgreement(true);
+        request.setAlertType(RecruitMemberAlertType.RECRUITMENT_OPEN);
         return request;
     }
 
