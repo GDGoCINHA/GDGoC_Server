@@ -26,13 +26,14 @@ export $(grep -v '^#' .env | xargs)
 docker pull ${DOCKER_HUB_USERNAME}/gdgoc-be-app:latest || exit 1
 
 # 이미지를 받은 뒤에 기존 컨테이너를 내린다. 받기에 실패하면 기존 앱이 그대로 유지된다.
-docker-compose -f docker-compose-prod.yml down
+# compose 파일에서 뺀 서비스의 컨테이너도 함께 지운다. 이 옵션이 없으면 서버에 계속 떠 있다.
+docker-compose -f docker-compose-prod.yml down --remove-orphans
 
 # 컨테이너 실행
 docker-compose -f docker-compose-prod.yml --env-file .env up -d
 
 # 정리는 컨테이너가 뜬 뒤에 한다.
 # 기동 전에 `prune -af` 를 돌리면 down 직후라 모든 이미지가 미사용으로 잡혀
-# redis·dozzle 까지 전부 삭제되고, 매 배포마다 이미지를 통째로 다시 받게 된다.
+# redis 까지 삭제되고, 매 배포마다 이미지를 통째로 다시 받게 된다.
 # 여기서는 방금 교체된 구버전 앱 이미지(dangling)만 지워진다.
 docker image prune -f
