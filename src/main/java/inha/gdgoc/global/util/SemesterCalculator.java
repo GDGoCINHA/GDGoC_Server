@@ -2,6 +2,7 @@ package inha.gdgoc.global.util;
 
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import org.springframework.stereotype.Component;
@@ -33,12 +34,17 @@ public class SemesterCalculator {
      * <p>모집은 학기보다 먼저 시작하므로 {@link #currentSemester()} 와 경계가 다르다.
      */
     public AdmissionSemester upcomingRecruitment() {
-        LocalDate today = LocalDate.now(clock);
-        int month = today.getMonthValue();
+        return recruitmentOn(clock.instant());
+    }
+
+    /** 그 시각의 모집이 뽑는 학기. 경계는 {@link #upcomingRecruitment()} 와 같다. */
+    public AdmissionSemester recruitmentOn(Instant instant) {
+        LocalDate date = LocalDate.ofInstant(instant, clock.getZone());
+        int month = date.getMonthValue();
         if (month == 12) {
-            return of(LocalDate.of(today.getYear() + 1, 2, 1));
+            return of(LocalDate.of(date.getYear() + 1, 2, 1));
         }
-        return of(LocalDate.of(today.getYear(), month <= 5 ? 2 : 8, 1));
+        return of(LocalDate.of(date.getYear(), month <= 5 ? 2 : 8, 1));
     }
 
     public AdmissionSemester of(LocalDate date) {

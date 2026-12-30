@@ -75,7 +75,7 @@ public class SecurityConfig {
                     "/swagger-ui.html",
                     "/api/v1/auth/**",
                     "/api/v1/recruit/member/check/**",
-                    "/api/v1/recruit/member/memo",
+                    "/api/v1/recruit/member/alert",
                     "/api/v1/recruit/core/period",
                     "/api/v1/recruit/member/period",
                     // 지원서 질문과 안내 문구. 지원자의 답변은 여기 없다.
