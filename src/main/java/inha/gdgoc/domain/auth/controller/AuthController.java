@@ -19,6 +19,7 @@ import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider;
 import inha.gdgoc.global.dto.response.ApiResponse;
 import inha.gdgoc.global.exception.GlobalErrorCode;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,9 +52,10 @@ public class AuthController {
 
     @AuditAction(value = "관리자 로그인", anonymous = true)
     @PostMapping("/admin/login")
-    public ResponseEntity<?> adminLogin(@RequestBody LoginRequest request) {
+    public ResponseEntity<?> adminLogin(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         try {
-            Object response = authService.adminLogin(request.getAdminId(), request.getPassword());
+            Object response = authService.adminLogin(
+                    request.getAdminId(), request.getPassword(), httpRequest.getRemoteAddr());
             return ResponseEntity.ok().body(ApiResponse.ok(LOGIN_SUCCESS, response));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
