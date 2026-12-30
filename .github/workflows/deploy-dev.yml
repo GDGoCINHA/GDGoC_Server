@@ -55,8 +55,6 @@ jobs:
           ADMIN_LOGIN_ID=${{ secrets.ADMIN_LOGIN_ID }}
           ADMIN_LOGIN_PASSWORD=${{ secrets.ADMIN_LOGIN_PASSWORD }}
           APP_MAIL_RECRUIT_FROM=${{ secrets.APP_MAIL_RECRUIT_FROM }}
-          DOZZLE_USERNAME=${{ secrets.DOZZLE_USERNAME }}
-          DOZZLE_PASSWORD=${{ secrets.DOZZLE_PASSWORD }}
           EOF
         
           # 루트 기준 파일들만 압축

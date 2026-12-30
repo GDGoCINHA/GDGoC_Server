@@ -11,7 +11,8 @@ services:
         max-size: "10m"
         max-file: "3"
     ports:
-      - "8080:8080"
+      # 같은 서버의 Nginx 만 접속한다. Docker 가 연 포트는 ufw 를 거치지 않으므로 바깥 주소에 열지 않는다.
+      - "127.0.0.1:8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: "jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
@@ -41,25 +42,6 @@ services:
     command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes
     volumes:
       - redis-data:/data
-    env_file:
-      - .env
-
-  dozzle:
-    container_name: dozzle
-    image: amir20/dozzle:v5.4.0
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    ports:
-      - 9999:8080
-    environment:
-      DOZZLE_USERNAME: "${DOZZLE_USERNAME}"
-      DOZZLE_PASSWORD: "${DOZZLE_PASSWORD}"
-    restart: always
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
     env_file:
       - .env
 
