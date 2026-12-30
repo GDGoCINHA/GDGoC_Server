@@ -29,7 +29,7 @@ paths:
 
 - `RecruitCoreApplicationServiceTest` 5건 — `RECRUITMENT_DEADLINE`이 `2026-03-14`로 하드코딩되어 마감이 지나자 실패했다. `Instant.now(clock)`으로 **`Clock`을 주입받게 바뀌어** 테스트가 시간을 고정할 수 있게 되면서 해결됐다.
   **다만 상수는 그대로다.** 테스트만 시간에서 풀렸을 뿐, 운영에서는 여전히 코어 지원 API가 마감 상태이며 다음 모집 시 코드 수정·재배포가 필요하다.
-- `RecruitMemberMemoNotificationServiceTest` 1건 — 알림 상태가 `SENT` 대신 `PENDING`이었다.
+- `RecruitMemberAlertMailServiceTest`(당시 `RecruitMemberMemoNotificationServiceTest`) 1건 — 알림 상태가 `SENT` 대신 `PENDING`이었다.
 
 ## 버그 수정은 재현 테스트를 먼저 쓴다
 

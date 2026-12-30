@@ -37,8 +37,8 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
             || uri.equals("/swagger-ui.html")
             || uri.startsWith("/api/v1/auth/refresh")
             || uri.startsWith("/api/v1/auth/login")
-            || uri.startsWith("/api/v1/recruit/member/memo")
-            // startsWith 가 아니라 equals 다. startsWith 면 /period/... 하위까지 열린다.
+            // startsWith 가 아니라 equals 다. startsWith 면 하위 경로까지 열린다.
+            || uri.equals("/api/v1/recruit/member/alert")
             || uri.equals("/api/v1/recruit/core/period");
     }
 
