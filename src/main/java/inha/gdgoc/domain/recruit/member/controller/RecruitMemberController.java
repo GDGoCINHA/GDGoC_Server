@@ -1,22 +1,13 @@
 package inha.gdgoc.domain.recruit.member.controller;
 
-import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.EMAIL_DUPLICATION_CHECK_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.MEMBER_LIST_RETRIEVED_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.MEMBER_RETRIEVED_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.MEMBER_SAVE_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.PAYMENT_MARKED_COMPLETE_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.PAYMENT_MARKED_INCOMPLETE_SUCCESS;
-import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.PHONE_NUMBER_DUPLICATION_CHECK_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.STAFF_LIST_RETRIEVED_SUCCESS;
-import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.STUDENT_ID_DUPLICATION_CHECK_SUCCESS;
 
-import inha.gdgoc.domain.recruit.member.dto.request.CheckEmailRequest;
-import inha.gdgoc.domain.recruit.member.dto.request.CheckPhoneNumberRequest;
-import inha.gdgoc.domain.recruit.member.dto.request.CheckStudentIdRequest;
 import inha.gdgoc.domain.recruit.member.dto.request.PaymentUpdateRequest;
-import inha.gdgoc.domain.recruit.member.dto.response.CheckEmailResponse;
-import inha.gdgoc.domain.recruit.member.dto.response.CheckPhoneNumberResponse;
-import inha.gdgoc.domain.recruit.member.dto.response.CheckStudentIdResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberPeriodResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
@@ -153,34 +144,6 @@ public class RecruitMemberController {
         );
 
         return ResponseEntity.ok(ApiResponse.ok("증빙 파일 업로드 URL을 발급했습니다.", response));
-    }
-
-    @PostMapping("/check/student-id")
-    public ResponseEntity<ApiResponse<CheckStudentIdResponse, Void>> duplicatedStudentIdDetails(
-            @Valid @RequestBody CheckStudentIdRequest request
-    ) {
-        CheckStudentIdResponse response = recruitMemberService.isRegisteredStudentId(request.getStudentId());
-
-        return ResponseEntity.ok(ApiResponse.ok(STUDENT_ID_DUPLICATION_CHECK_SUCCESS, response));
-    }
-
-    @PostMapping("/check/phone-number")
-    public ResponseEntity<ApiResponse<CheckPhoneNumberResponse, Void>> duplicatedPhoneNumberDetails(
-            @Valid @RequestBody CheckPhoneNumberRequest request
-    ) {
-        CheckPhoneNumberResponse response = recruitMemberService
-                .isRegisteredPhoneNumber(request.getPhoneNumber());
-
-        return ResponseEntity.ok(ApiResponse.ok(PHONE_NUMBER_DUPLICATION_CHECK_SUCCESS, response));
-    }
-
-    @PostMapping("/check/email")
-    public ResponseEntity<ApiResponse<CheckEmailResponse, Void>> duplicatedEmailDetails(
-            @Valid @RequestBody CheckEmailRequest request
-    ) {
-        CheckEmailResponse response = recruitMemberService.isRegisteredEmail(request.getEmail());
-
-        return ResponseEntity.ok(ApiResponse.ok(EMAIL_DUPLICATION_CHECK_SUCCESS, response));
     }
 
     /**
