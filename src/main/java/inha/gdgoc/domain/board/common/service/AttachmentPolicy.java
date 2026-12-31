@@ -69,7 +69,7 @@ public class AttachmentPolicy {
         a.getId(),
         a.getKind(),
         a.getFileKey(),
-        s3Service.getS3FileUrl(a.getFileKey()),
+        s3Service.getPublicFileUrl(a.getFileKey()),
         a.getFileName(),
         a.getFileSize(),
         null);

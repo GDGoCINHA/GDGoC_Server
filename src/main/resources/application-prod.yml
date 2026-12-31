@@ -66,6 +66,8 @@ app:
     secret: ${CLUB_CHECKIN_SECRET:}
   s3:
     bucket: ${AWS_RESOURCE_BUCKET}
+    # 공개 파일을 읽는 CloudFront 주소. 지원서 파일은 쓰지 않는다.
+    public-base-url: https://cdn.gdgocinha.com
   admin:
     login-id: ${ADMIN_LOGIN_ID}
     password: ${ADMIN_LOGIN_PASSWORD}

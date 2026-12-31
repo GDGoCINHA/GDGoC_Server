@@ -129,6 +129,15 @@ GET /api/v1/board/events?page=0&size=12
   → ApiResponse + PageMeta
 ```
 
+**파일 주소** — 용도는 `S3KeyType`이 정하고, 공개 여부도 여기에 적는다.
+
+| 용도 | 메서드 | 주소 |
+|---|---|---|
+| 공개 (프로필·게시판·랜딩·소모임) | `S3Service#getPublicFileUrl` | `app.s3.public-base-url`(dev·운영은 CDN). 비어 있으면 S3 |
+| 비공개 (지원서·증빙) | `S3Service#getPrivateFileUrl` | 10분짜리 S3 서명 URL |
+
+용도를 추가하면 dev·운영 버킷 정책의 공개 경로도 함께 맞춘다. 빠뜨리면 CDN 이 403 을 준다.
+
 ## 환경 프로파일
 
 | 프로파일 | DB | Flyway | 용도 |
