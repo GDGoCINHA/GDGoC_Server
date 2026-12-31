@@ -5,7 +5,6 @@ import lombok.Getter;
 @Getter
 public enum S3KeyType {
 
-    study("study"),
     recruitCore("recruit/core"),
     recruitMember("recruit/member"),
     /** 지원서 질문에 답으로 올리는 파일. 개인정보라 공개 주소로 내보내지 않는다. */
