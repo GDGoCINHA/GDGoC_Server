@@ -30,15 +30,19 @@ GDGoC INHA 테크팀이 학기마다 이어서 만들고 있습니다.
 <table>
   <tr>
     <td align="center"><a href="https://github.com/Ruthgyeul"><img src="https://github.com/Ruthgyeul.png?size=200" width="120" alt="Ruthgyeul" /></a></td>
+    <td align="center"><a href="https://github.com/12243994"><img src="https://github.com/12243994.png?size=200" width="120" alt="12243994" /></a></td>
   </tr>
   <tr>
     <td align="center"><b>LEAD</b></td>
+    <td align="center">CORE</td>
   </tr>
   <tr>
-    <td align="center">&nbsp;<!-- 이름: Ruthgyeul --></td>
+    <td align="center">이재아</td>
+    <td align="center">최지원</td>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/Ruthgyeul">Ruthgyeul</a></td>
+    <td align="center"><a href="https://github.com/12243994">12243994</a></td>
   </tr>
 </table>
 
@@ -58,9 +62,9 @@ GDGoC INHA 테크팀이 학기마다 이어서 만들고 있습니다.
     <td align="center">CORE</td>
   </tr>
   <tr>
-    <td align="center">&nbsp;<!-- 이름: Mybread2 --></td>
-    <td align="center">&nbsp;<!-- 이름: 12243994 --></td>
-    <td align="center">&nbsp;<!-- 이름: IM5K58 --></td>
+    <td align="center">차준호</td>
+    <td align="center">최지원</td>
+    <td align="center">오인겸</td>
     <td align="center">&nbsp;<!-- 이름: wldnjs12 --></td>
   </tr>
   <tr>
@@ -85,9 +89,9 @@ GDGoC INHA 테크팀이 학기마다 이어서 만들고 있습니다.
     <td align="center">CORE</td>
   </tr>
   <tr>
-    <td align="center">&nbsp;<!-- 이름: Mybread2 --></td>
-    <td align="center">&nbsp;<!-- 이름: CSE-Shaco --></td>
-    <td align="center">&nbsp;<!-- 이름: smpringles24 --></td>
+    <td align="center">차준호</td>
+    <td align="center">김정민</td>
+    <td align="center">서상민</td>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/Mybread2">Mybread2</a></td>
@@ -116,12 +120,12 @@ GDGoC INHA 테크팀이 학기마다 이어서 만들고 있습니다.
     <td align="center">CORE</td>
   </tr>
   <tr>
-    <td align="center">&nbsp;<!-- 이름: ThinkMuk --></td>
-    <td align="center">&nbsp;<!-- 이름: CSE-Shaco --></td>
-    <td align="center">&nbsp;<!-- 이름: kaswhy --></td>
-    <td align="center">&nbsp;<!-- 이름: pwc2002 --></td>
-    <td align="center">&nbsp;<!-- 이름: smpringles24 --></td>
-    <td align="center">&nbsp;<!-- 이름: xogh3198 --></td>
+    <td align="center">강명묵</td>
+    <td align="center">김정민</td>
+    <td align="center">김소연</td>
+    <td align="center">박우찬</td>
+    <td align="center">서상민</td>
+    <td align="center">이태호</td>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/ThinkMuk">ThinkMuk</a></td>
@@ -151,11 +155,11 @@ GDGoC INHA 테크팀이 학기마다 이어서 만들고 있습니다.
     <td align="center">CORE</td>
   </tr>
   <tr>
-    <td align="center">&nbsp;<!-- 이름: kaswhy --></td>
-    <td align="center">&nbsp;<!-- 이름: hangyeol0531 --></td>
-    <td align="center">&nbsp;<!-- 이름: pwc2002 --></td>
-    <td align="center">&nbsp;<!-- 이름: Ruthgyeul --></td>
-    <td align="center">&nbsp;<!-- 이름: ThinkMuk --></td>
+    <td align="center">김소연</td>
+    <td align="center">정한결</td>
+    <td align="center">박우찬</td>
+    <td align="center">이재아</td>
+    <td align="center">강명묵</td>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/kaswhy">kaswhy</a></td>
@@ -182,10 +186,10 @@ GDGoC INHA 테크팀이 학기마다 이어서 만들고 있습니다.
     <td align="center">CORE</td>
   </tr>
   <tr>
-    <td align="center">&nbsp;<!-- 이름: pwc2002 --></td>
-    <td align="center">&nbsp;<!-- 이름: hangyeol0531 --></td>
-    <td align="center">&nbsp;<!-- 이름: kaswhy --></td>
-    <td align="center">&nbsp;<!-- 이름: ThinkMuk --></td>
+    <td align="center">박우찬</td>
+    <td align="center">정한결</td>
+    <td align="center">김소연</td>
+    <td align="center">강명묵</td>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/pwc2002">pwc2002</a></td>
