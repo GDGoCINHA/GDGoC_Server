@@ -178,7 +178,7 @@ public class RecruitMemberService {
                 contentType,
                 fileSize
         );
-        return new PresignedUploadResponse(presignedUpload.key(), presignedUpload.uploadUrl());
+        return PresignedUploadResponse.from(presignedUpload);
     }
 
     /** @param canViewArchived 지난 학기 지원서까지 볼 수 있는 사람인가 (LEAD 이상 또는 HR팀) */

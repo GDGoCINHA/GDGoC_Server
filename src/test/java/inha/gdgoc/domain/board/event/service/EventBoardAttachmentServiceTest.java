@@ -120,7 +120,7 @@ class EventBoardAttachmentServiceTest {
     board.addLinkAttachment("https://example.com", 1);
 
     when(eventBoardRepository.findById(1L)).thenReturn(Optional.of(board));
-    when(s3Service.getS3FileUrl("user/1/event/a.pdf"))
+    when(s3Service.getPublicFileUrl("user/1/event/a.pdf"))
         .thenReturn("https://bucket.s3.ap-northeast-2.amazonaws.com/user/1/event/a.pdf");
 
     var response = eventBoardService.getEventBoard(1L, TeamType.PR_DESIGN, UserRole.CORE);

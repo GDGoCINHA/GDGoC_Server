@@ -5,24 +5,28 @@ import lombok.Getter;
 @Getter
 public enum S3KeyType {
 
-    recruitCore("recruit/core"),
-    recruitMember("recruit/member"),
+    recruitCore("recruit/core", false),
+    recruitMember("recruit/member", false),
     /** 지원서 질문에 답으로 올리는 파일. 개인정보라 공개 주소로 내보내지 않는다. */
-    recruitForm("recruit/form"),
-    profile("profile"),
-    boardEvent("board/event"),
-    boardNotice("board/notice"),
-    boardFree("board/free"),
-    landing("landing"),
-    club("club"),
-    clubActivity("club/activity"),
-    clubPost("club/post"),
-    clubGoal("club/goal");
+    recruitForm("recruit/form", false),
+    profile("profile", true),
+    boardEvent("board/event", true),
+    boardNotice("board/notice", true),
+    boardFree("board/free", true),
+    landing("landing", true),
+    club("club", true),
+    clubActivity("club/activity", true),
+    clubPost("club/post", true),
+    clubGoal("club/goal", true);
 
     private final String value;
 
-    S3KeyType(String value) {
+    /** 누구나 여는 주소로 내보내도 되는 용도인가. 개인정보가 담기면 false 로 두고 서명 URL 로만 연다. */
+    private final boolean publiclyReadable;
+
+    S3KeyType(String value, boolean publiclyReadable) {
         this.value = value;
+        this.publiclyReadable = publiclyReadable;
     }
 
     /** 이 용도로 해당 사용자가 올린 객체의 키가 시작하는 경로. */

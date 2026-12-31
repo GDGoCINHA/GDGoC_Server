@@ -164,7 +164,7 @@ public class EventBoardService {
 
   private EventBoardSummaryResponse toSummaryResponse(EventBoard board) {
     String thumbnailUrl =
-        board.getThumbnailKey() != null ? s3Service.getS3FileUrl(board.getThumbnailKey()) : null;
+        board.getThumbnailKey() != null ? s3Service.getPublicFileUrl(board.getThumbnailKey()) : null;
     return new EventBoardSummaryResponse(
         board.getId(),
         board.getTitle(),
@@ -178,7 +178,7 @@ public class EventBoardService {
 
   private EventBoardDetailResponse toDetailResponse(EventBoard board) {
     String thumbnailUrl =
-        board.getThumbnailKey() != null ? s3Service.getS3FileUrl(board.getThumbnailKey()) : null;
+        board.getThumbnailKey() != null ? s3Service.getPublicFileUrl(board.getThumbnailKey()) : null;
 
     List<AttachmentResponse> attachments = attachmentPolicy.toResponses(board.getAttachments());
 

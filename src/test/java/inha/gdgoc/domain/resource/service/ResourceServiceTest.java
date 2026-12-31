@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.mock.web.MockMultipartFile;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -31,13 +32,16 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 /** 서명은 로컬 계산이라 네트워크 없이 실제 S3Presigner 로 검증한다. */
 class ResourceServiceTest {
 
+    private static final String S3_BASE = "https://test-bucket.s3.ap-northeast-2.amazonaws.com";
+    private static final String CDN_BASE = "https://cdn.example.com";
+
     private final S3Client s3Client = mock(S3Client.class);
+    private final S3Properties properties = new S3Properties();
     private S3Service s3Service;
     private ResourceService resourceService;
 
     @BeforeEach
     void setUp() {
-        S3Properties properties = new S3Properties();
         properties.setBucket("test-bucket");
         S3Presigner presigner = S3Presigner.builder()
                 .region(Region.AP_NORTHEAST_2)
@@ -126,7 +130,7 @@ class ResourceServiceTest {
     void privateFileUrl_signsLegacyUrlOfOurBucket() {
         String key = "user/0/recruit/member/uuid-내 증빙+1.pdf";
 
-        String fromLegacy = s3Service.getPrivateFileUrl(s3Service.getS3FileUrl(key));
+        String fromLegacy = s3Service.getPrivateFileUrl(s3Service.getPublicFileUrl(key));
 
         assertThat(fromLegacy).contains("X-Amz-Signature=");
         assertThat(fromLegacy.split("\\?")[0]).isEqualTo(s3Service.getPrivateFileUrl(key).split("\\?")[0]);
@@ -136,6 +140,52 @@ class ResourceServiceTest {
     void privateFileUrl_keepsForeignUrl() {
         assertThat(s3Service.getPrivateFileUrl("https://cdn.example.com/legacy.pdf"))
                 .isEqualTo("https://cdn.example.com/legacy.pdf");
+    }
+
+    /** CDN 을 켜도 예전 지원서의 S3 전체 주소는 계속 서명돼야 한다. */
+    @Test
+    void privateFileUrl_signsLegacyS3UrlWhenCdnIsSet() {
+        properties.setPublicBaseUrl(CDN_BASE);
+
+        assertThat(s3Service.getPrivateFileUrl(S3_BASE + "/user/0/recruit/member/a.pdf"))
+                .startsWith(S3_BASE + "/user/0/recruit/member/a.pdf?")
+                .contains("X-Amz-Signature=");
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"NULL", "''"}, nullValues = "NULL")
+    void publicFileUrl_usesS3WhenCdnIsNotSet(String publicBaseUrl) {
+        properties.setPublicBaseUrl(publicBaseUrl);
+
+        assertThat(s3Service.getPublicFileUrl("user/7/profile/a.png"))
+                .isEqualTo(S3_BASE + "/user/7/profile/a.png");
+    }
+
+    @Test
+    void publicFileUrl_encodesKeyOnCdn() {
+        properties.setPublicBaseUrl(CDN_BASE);
+
+        assertThat(s3Service.getPublicFileUrl("user/7/board/free/내 사진+1#?.png"))
+                .isEqualTo(CDN_BASE + "/user/7/board/free/%EB%82%B4%20%EC%82%AC%EC%A7%84%2B1%23%3F.png");
+    }
+
+    @Test
+    void presignedUpload_uploadsToS3AndReadsFromCdn() {
+        properties.setPublicBaseUrl(CDN_BASE);
+
+        PresignedUploadResponse response = presign("a.png", "image/png", 10L, S3KeyType.landing);
+
+        assertThat(response.uploadUrl()).startsWith(S3_BASE + "/");
+        assertThat(response.publicUrl()).isEqualTo(CDN_BASE + "/" + response.key());
+    }
+
+    /** 지원서·증빙은 개인정보라 공개 주소를 만들어 주지 않는다. */
+    @ParameterizedTest
+    @EnumSource(value = S3KeyType.class, names = {"recruitCore", "recruitMember", "recruitForm"})
+    void presignedUpload_hidesPublicUrlOfRecruitFiles(S3KeyType type) {
+        properties.setPublicBaseUrl(CDN_BASE);
+
+        assertThat(presign("a.pdf", "application/pdf", 10L, type).publicUrl()).isNull();
     }
 
     private PresignedUploadResponse presign(String name, String contentType, long size, S3KeyType type) {

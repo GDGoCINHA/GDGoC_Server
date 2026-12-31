@@ -178,7 +178,7 @@ class UserProfileServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(s3Service.upload(eq(1L), eq(S3KeyType.profile), any(MultipartFile.class)))
                 .thenReturn("user/1/profile/uuid-avatar.png");
-        when(s3Service.getS3FileUrl("user/1/profile/uuid-avatar.png"))
+        when(s3Service.getPublicFileUrl("user/1/profile/uuid-avatar.png"))
                 .thenReturn("https://bucket.s3.amazonaws.com/user/1/profile/uuid-avatar.png");
 
         UserImageResponse response = userProfileService.updateMyImage(1L, pngFile());

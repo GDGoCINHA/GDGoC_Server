@@ -3,6 +3,7 @@ package inha.gdgoc.domain.resource.service;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.global.config.s3.S3Properties;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -72,10 +73,22 @@ public class S3Service {
             .putObjectRequest(putReq)
             .build();
         PresignedPutObjectRequest presignedReq = s3Presigner.presignPutObject(presignReq);
-        return new PresignedUpload(key, presignedReq.url().toExternalForm());
+        String publicUrl = s3key.isPubliclyReadable() ? getPublicFileUrl(key) : null;
+        return new PresignedUpload(key, presignedReq.url().toExternalForm(), publicUrl);
     }
 
-    public String getS3FileUrl(String key) {
+    /** 공개 파일을 읽는 주소. CDN 이 설정돼 있으면 CDN, 아니면 S3 주소다. 지원서·증빙에는 쓰지 않는다. */
+    public String getPublicFileUrl(String key) {
+        String s3Url = getS3FileUrl(key);
+        String publicBaseUrl = s3Properties.getPublicBaseUrl();
+        if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
+            return s3Url;
+        }
+        // 한글·공백이 든 키의 인코딩을 S3 주소와 똑같이 맞추려고 경로를 그대로 옮긴다.
+        return publicBaseUrl + URI.create(s3Url).getRawPath();
+    }
+
+    private String getS3FileUrl(String key) {
         return s3Client.utilities()
             .getUrl(GetUrlRequest.builder().bucket(s3Properties.getBucket()).key(key).build())
             .toExternalForm();
@@ -132,6 +145,7 @@ public class S3Service {
         return s3key.prefixOf(userId) + fileName;
     }
 
-    public record PresignedUpload(String key, String uploadUrl) {
+    /** @param publicUrl 업로드한 뒤 읽을 주소. 공개하지 않는 용도면 null */
+    public record PresignedUpload(String key, String uploadUrl, String publicUrl) {
     }
 }
