@@ -1,6 +1,6 @@
 # 프로젝트: GDGoC INHA 백엔드
 
-인하대학교 GDGoC 공식 웹사이트의 백엔드 API 서버. 프론트엔드는 별도 리포(`GDGoCINHA/24-2_GDGoC_Web`, Next.js)에서 관리한다.
+인하대학교 GDGoC 공식 웹사이트의 백엔드 API 서버. 프론트엔드는 별도 리포(`GDGoCINHA/GDGoC_Web`, Next.js)에서 관리한다.
 
 ## 기술 스택
 
@@ -18,6 +18,7 @@
 - CRITICAL: 모든 응답은 `ApiResponse<T, M>`로 감싼다. 컨트롤러가 엔티티를 그대로 반환하지 않는다 — 반드시 DTO(record)로 변환한다.
 - CRITICAL: 스키마 변경은 **반드시 Flyway 마이그레이션**으로 한다. `ddl-auto`에 의존하지 않는다. 파일명 규칙과 수정 금지 사유는 `db/migration`을 건드릴 때 자동 로드된다.
 - CRITICAL: 권한 검사는 `global/security/AccessGuard`를 사용한다. 직접 role을 비교하는 코드를 새로 만들지 않는다.
+- CRITICAL: 운영진 전용 변경 API와 내려받기에는 `@AuditAction`을 붙인다. 빠뜨리면 `AuditActionCoverageTest`가 실패한다 (ADR-011).
 - 엔티티는 `BaseEntity`를 상속해 `created_at`·`updated_at`을 자동 관리한다.
 - 예외는 `BusinessException` + `ErrorCode`로 던진다. HTTP 상태는 `ErrorCode`가 정한다.
 - QueryDSL 동적 쿼리는 `{Entity}RepositoryImpl`에 두고 인터페이스로 노출한다.
@@ -37,7 +38,7 @@
 ./gradlew compileTestJava  # 테스트 컴파일만 확인
 ```
 
-로컬 실행에는 PostgreSQL·Redis와 `.env`가 필요하다. 두 파일 모두 리포에 포함되지 않으므로 팀에서 별도로 받는다.
+로컬 실행에는 PostgreSQL·Redis를 띄우는 `docker-compose-local.yml`과 `.env`가 필요하다. 두 파일 모두 리포에 포함되지 않으므로 팀에서 별도로 받는다.
 
 ## ⚠️ 이 프로젝트의 함정
 
