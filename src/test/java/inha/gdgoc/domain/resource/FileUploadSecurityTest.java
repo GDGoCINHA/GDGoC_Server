@@ -32,7 +32,7 @@ class FileUploadSecurityTest {
     void fileUpload_requiresLogin() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{1});
 
-        mockMvc.perform(multipart("/api/v1/fileupload").file(file))
+        mockMvc.perform(multipart("/api/v1/resource/image").file(file).param("s3key", "club"))
                 .andExpect(status().isUnauthorized());
 
         verify(s3Service, never()).upload(any(), any(), any());
