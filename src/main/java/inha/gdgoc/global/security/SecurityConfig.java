@@ -74,7 +74,6 @@ public class SecurityConfig {
                     "/v3/api-docs/**",
                     "/swagger-ui.html",
                     "/api/v1/auth/**",
-                    "/api/v1/recruit/member/check/**",
                     "/api/v1/recruit/member/alert",
                     "/api/v1/recruit/core/period",
                     "/api/v1/recruit/member/period",

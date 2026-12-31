@@ -23,8 +23,6 @@ public interface FreeBoardCommentJpaRepository extends JpaRepository<FreeBoardCo
 
   Optional<FreeBoardComment> findByIdAndDeletedAtIsNull(Long id);
 
-  boolean existsByParentIdAndDeletedAtIsNull(Long parentId);
-
   @Modifying
   @Query("UPDATE FreeBoardComment b SET b.authorName = :authorName WHERE b.authorId = :authorId")
   void renameAuthor(@Param("authorId") Long authorId, @Param("authorName") String authorName);

@@ -20,7 +20,6 @@ src/main/java/inha/gdgoc/
 │   ├── recruit/         # 모집 (core / member / form / common)
 │   ├── resource/        # S3 파일 업로드·다운로드
 │   ├── semester/        # 현재 학기, 학기 전환, 지난 학기 명단
-│   ├── study/           # 스터디
 │   └── user/            # 사용자
 └── global/              # 도메인 무관 공통 인프라
     ├── audit/           # @AuditAction, 감사 로그 기록

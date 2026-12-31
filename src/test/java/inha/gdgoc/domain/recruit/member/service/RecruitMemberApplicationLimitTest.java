@@ -191,26 +191,6 @@ class RecruitMemberApplicationLimitTest {
             .hasFieldOrPropertyWithValue("errorCode", RecruitMemberErrorCode.RECRUIT_MEMBER_ALREADY_APPLIED);
     }
 
-    // 폼의 중복 확인도 이번 학기만 봐야 한다. 전역이면 지난 학기 지원자가 시작조차 못 한다.
-    @Test
-    void 중복_확인_3종은_지난_학기_지원서를_세지_않는다() {
-        recruitMemberRepository.save(
-            member("12200001", "01000000001", "hong@inha.edu", PAST_SEMESTER));
-
-        assertThat(recruitMemberService.isRegisteredStudentId("12200001").isExists()).isFalse();
-        assertThat(recruitMemberService.isRegisteredPhoneNumber("01000000001").isExists()).isFalse();
-        assertThat(recruitMemberService.isRegisteredEmail("hong@inha.edu").isExists()).isFalse();
-    }
-
-    @Test
-    void 중복_확인_3종은_이번_학기_지원서를_센다() {
-        apply(userRepository.save(user("hong@inha.edu")));
-
-        assertThat(recruitMemberService.isRegisteredStudentId("12200001").isExists()).isTrue();
-        assertThat(recruitMemberService.isRegisteredPhoneNumber("01000000001").isExists()).isTrue();
-        assertThat(recruitMemberService.isRegisteredEmail("hong@inha.edu").isExists()).isTrue();
-    }
-
     // 지난 학기 지원서를 「신청 현황」에 띄우면 이번 학기에 낸 것으로 읽힌다.
     @Test
     void 마이페이지는_지난_학기_지원서를_보여주지_않는다() {

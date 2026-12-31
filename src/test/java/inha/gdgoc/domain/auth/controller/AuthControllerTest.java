@@ -50,7 +50,7 @@ class AuthControllerTest {
                 .content(signupBody("")))
         .andExpect(status().isBadRequest());
 
-    assertThat(userRepository.existsByEmail("someone@inha.edu")).isFalse();
+    assertThat(userRepository.findByEmailIgnoreCase("someone@inha.edu")).isEmpty();
   }
 
   @Test
@@ -62,7 +62,7 @@ class AuthControllerTest {
                 .content(signupBody("\"idToken\":\"forged\",")))
         .andExpect(status().isBadRequest());
 
-    assertThat(userRepository.existsByEmail("someone@inha.edu")).isFalse();
+    assertThat(userRepository.findByEmailIgnoreCase("someone@inha.edu")).isEmpty();
   }
 
   @Test

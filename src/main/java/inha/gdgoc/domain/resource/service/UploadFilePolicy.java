@@ -74,7 +74,7 @@ final class UploadFilePolicy {
     private static Set<String> allowedExtensions(S3KeyType type) {
         return switch (type) {
             case profile, landing -> WEB_IMAGES;
-            case study, club, clubActivity, clubPost -> IMAGES;
+            case club, clubActivity, clubPost -> IMAGES;
             case recruitMember -> PROOF;
             case recruitCore -> APPLICATION;
             case recruitForm, boardEvent, boardNotice, boardFree, clubGoal -> MIME_TYPES.keySet();

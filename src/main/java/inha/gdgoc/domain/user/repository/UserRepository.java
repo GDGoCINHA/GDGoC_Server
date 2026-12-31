@@ -5,7 +5,6 @@ import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.DevRole;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,14 +19,12 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface UserRepository extends JpaRepository<User, Long>, UserRepositoryCustom {
+public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByOauthSubject(String oauthSubject);
     
     boolean existsByStudentId(String studentId);
     boolean existsByPhoneNumber(String phoneNumber);
-    boolean existsByNameAndEmail(String name, String email);
-    boolean existsByEmail(String email);
 
     /**
      * 부원 지원서에서 계정을 되찾을 때 쓴다. 지원서에는 계정을 가리키는 컬럼이 없어 이메일이 유일한 키다.
@@ -47,12 +44,6 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
 
     // 주어진 직책이거나 주어진 유지보수 권한인 사용자. 권한이 있는 사람을 찾을 때 ADMIN 과 함께 쓴다
     List<User> findByUserRoleInOrDevRole(Collection<UserRole> roles, DevRole devRole);
-
-    // 리드가 본인 팀 멤버 단일 사용자 검증/조회용
-    Optional<User> findByIdAndTeam(Long id, TeamType team);
-
-    // 필요 시: 특정 팀 전체 멤버(역할 무관)
-    List<User> findByTeam(TeamType team);
 
     @Query("""
         select new inha.gdgoc.domain.admin.user.dto.response.UserSummaryResponse(
@@ -92,6 +83,4 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u order by u.id")
     List<User> findAllForUpdate();
-
-    @NotNull Optional<User> findById(@NotNull Long id);
 }

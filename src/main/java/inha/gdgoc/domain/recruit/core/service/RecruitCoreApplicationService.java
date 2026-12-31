@@ -147,12 +147,6 @@ public class RecruitCoreApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public RecruitCoreApplicantDetailResponse getApplicantDetail(Long id) {
-        RecruitCoreApplication app = getApplication(id);
-        return RecruitCoreApplicantDetailResponse.from(app, s3Service::getPrivateFileUrl);
-    }
-
-    @Transactional(readOnly = true)
     public RecruitCoreEligibilityResponse checkEligibility(Long userId) {
         validateRecruitmentOpen();
         RecruitCoreRoundInfo current = recruitCoreSessionResolver.current();
