@@ -1,6 +1,5 @@
 package inha.gdgoc.domain.semester.dto.response;
 
-import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
 import java.util.List;

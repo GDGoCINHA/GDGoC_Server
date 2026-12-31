@@ -19,8 +19,6 @@ public interface MbtiResultRepository extends JpaRepository<MbtiResult, Long> {
             Pageable pageable
     );
 
-    List<MbtiResult> findByStudentIdIn(List<String> studentIds);
-
     @Query("select m.mbtiType as mbtiType, count(m) as count from MbtiResult m group by m.mbtiType")
     List<MbtiTypeCountProjection> countByMbtiType();
 }

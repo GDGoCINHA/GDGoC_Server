@@ -1,6 +1,5 @@
 package inha.gdgoc.domain.recruit.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
 
 import inha.gdgoc.domain.recruit.member.dto.request.RecruitMemberRequest;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
