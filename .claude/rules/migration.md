@@ -26,6 +26,10 @@ FlywayException: Found more than one migration with version 20260806
 
 날짜를 하루 미뤄 회피하지 않는다 — 파일명이 실제 작업일과 어긋나 이력을 읽기 어려워진다.
 
+## 로컬 테스트는 SQL 을 검증하지 않는다
+
+대부분의 테스트는 H2 에 엔티티로 표를 만든다. 마이그레이션은 `DatabaseSchemaTest` 만 실행하고, 이 테스트는 `SCHEMA_TEST_DB_URL` 이 있을 때만 돈다. CI 는 항상 돌린다. 로컬에서 확인하려면 **비어 있는** PostgreSQL 주소를 준다(`SCHEMA_TEST_DB_USERNAME`·`SCHEMA_TEST_DB_PASSWORD` 도 필요하다).
+
 ## 되돌릴 수 없다
 
 down 스크립트가 없어 **코드를 롤백해도 스키마는 남는다.** 롤백은 이전 커밋을 다시 push하는 것이 사실상 유일한 수단인데, 그것으로도 스키마는 돌아오지 않는다.

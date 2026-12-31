@@ -6,18 +6,24 @@
 src/main/java/inha/gdgoc/
 ├── domain/              # 도메인별 수직 분할
 │   ├── admin/           # 관리자 기능
+│   ├── audit/           # 감사 로그 조회
 │   ├── auth/            # 인증·로그인
-│   ├── board/           # 게시판
-│   ├── core/            # 코어 멤버
+│   ├── board/           # 게시판 (event / notice / free / common)
+│   ├── club/            # 소모임 (모집·일정·활동·출석·완주·승인)
+│   ├── core/            # 운영진 출석 (attendance)
+│   ├── eventapplication/ # 행사 신청 폼, 신청자, QR 체크인
 │   ├── game/            # 이벤트성 게임
 │   ├── guestbook/       # 방명록
+│   ├── homecoming/      # 홈커밍데이 신청
+│   ├── landing/         # 첫 화면 문구와 사진
 │   ├── manito/          # 마니또
-│   ├── recruit/         # 모집 (core / member)
+│   ├── recruit/         # 모집 (core / member / form / common)
 │   ├── resource/        # S3 파일 업로드·다운로드
 │   ├── semester/        # 현재 학기, 학기 전환, 지난 학기 명단
 │   ├── study/           # 스터디
 │   └── user/            # 사용자
 └── global/              # 도메인 무관 공통 인프라
+    ├── audit/           # @AuditAction, 감사 로그 기록
     ├── config/          # jpa, jwt, openapi, querydsl, s3
     ├── dto/             # ApiResponse, PageMeta, ErrorMeta
     ├── entity/          # BaseEntity
@@ -26,7 +32,7 @@ src/main/java/inha/gdgoc/
     └── util/
 ```
 
-각 도메인은 동일한 내부 구조를 갖는다:
+각 도메인은 아래 구조를 따른다. `admin`·`board`·`club`·`core`·`recruit`는 하위 도메인으로 한 번 더 나뉘고, 그 안이 같은 구조다.
 
 ```
 domain/{도메인}/
@@ -40,7 +46,7 @@ domain/{도메인}/
 └── service/             # 비즈니스 로직·트랜잭션 경계
 ```
 
-`src/main/resources/db/migration/` 에 Flyway 마이그레이션이 위치한다.
+`src/main/resources/db/migration/` 에 Flyway 마이그레이션이 위치한다. 그 이전의 기본 스키마는 루트의 `database_schema.sql`이다. 새 DB 에는 이 파일을 먼저 넣고 Flyway 를 돌린다.
 
 ## 레이어 패턴
 
@@ -111,7 +117,7 @@ record ApiResponse<T, M>(int code, String message, T data, M meta)
 
 리소스의 **존재 자체를 숨겨야 할 때**는 403이 아니라 404를 쓴다 (권한 없는 사용자에게 존재 여부가 새지 않도록).
 
-**감사 필드** — 엔티티는 `BaseEntity`를 상속해 `created_at`·`updated_at`을 JPA Auditing으로 자동 관리한다.
+**감사 필드** — 엔티티는 `BaseEntity`를 상속해 `created_at`·`updated_at`을 JPA Auditing으로 자동 관리한다. 게시글과 첨부는 이를 상속한 `BoardEntity`·`BoardAttachment`를 쓴다. `AuditLog`·`Meeting`·`AttendanceRecord`·`GameQuestion`·`GuestbookEntry`는 상속하지 않는다.
 
 ## 데이터 흐름 (조회 예시)
 
@@ -128,9 +134,9 @@ GET /api/v1/board/events?page=0&size=12
 
 | 프로파일 | DB | Flyway | 용도 |
 |---|---|---|---|
-| `local` | 로컬 PostgreSQL (docker-compose-local.yml) | enabled | 개발 |
+| `local` | 로컬 PostgreSQL (`docker-compose-local.yml` — 커밋되지 않아 팀에서 받는다) | enabled | 개발 |
 | `test` | H2 (PostgreSQL 모드) | **disabled** (`ddl-auto: create-drop`) | 테스트 |
 | `dev` | 개발 서버 PostgreSQL | enabled | develop 브랜치 배포 |
 | `prod` | 운영 PostgreSQL | enabled | main 브랜치 배포 |
 
-테스트는 Flyway를 끄고 엔티티에서 스키마를 생성한다. **따라서 마이그레이션 SQL의 오류는 테스트로 잡히지 않는다.**
+테스트는 대부분 Flyway를 끄고 엔티티에서 스키마를 생성한다. **마이그레이션 SQL은 `DatabaseSchemaTest`만 검증한다.** 빈 PostgreSQL 에 `database_schema.sql`과 모든 마이그레이션을 적용하고 엔티티와 맞는지 본다. CI 에서는 항상 돌고, 로컬에서는 `SCHEMA_TEST_DB_URL`이 없으면 건너뛴다. 이미 데이터가 든 DB 에서만 나는 오류는 잡지 못한다.

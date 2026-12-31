@@ -1,6 +1,6 @@
 # 프로젝트: GDGoC INHA 백엔드
 
-인하대학교 GDGoC 공식 웹사이트의 백엔드 API 서버. 프론트엔드는 별도 리포(`GDGoCINHA/24-2_GDGoC_Web`, Next.js)에서 관리한다.
+인하대학교 GDGoC 공식 웹사이트의 백엔드 API 서버. 프론트엔드는 별도 리포(`GDGoCINHA/GDGoC_Web`, Next.js)에서 관리한다.
 
 ## 기술 스택
 
@@ -18,16 +18,65 @@
 - CRITICAL: 모든 응답은 `ApiResponse<T, M>`로 감싼다. 컨트롤러가 엔티티를 그대로 반환하지 않는다 — 반드시 DTO(record)로 변환한다.
 - CRITICAL: 스키마 변경은 **반드시 Flyway 마이그레이션**으로 한다. `ddl-auto`에 의존하지 않는다. 파일명 규칙과 수정 금지 사유는 `db/migration`을 건드릴 때 자동 로드된다.
 - CRITICAL: 권한 검사는 `global/security/AccessGuard`를 사용한다. 직접 role을 비교하는 코드를 새로 만들지 않는다.
+- CRITICAL: 운영진 전용 변경 API와 내려받기에는 `@AuditAction`을 붙인다. 빠뜨리면 `AuditActionCoverageTest`가 실패한다 (ADR-011).
 - 엔티티는 `BaseEntity`를 상속해 `created_at`·`updated_at`을 자동 관리한다.
 - 예외는 `BusinessException` + `ErrorCode`로 던진다. HTTP 상태는 `ErrorCode`가 정한다.
 - QueryDSL 동적 쿼리는 `{Entity}RepositoryImpl`에 두고 인터페이스로 노출한다.
+
+## 코드 작성 원칙
+
+- **가독성**: 이름만 보고 역할을 알 수 있게 짓는다. 함수와 파일은 한 가지 일만 한다. 주석에는 코드로 알 수 없는 **이유**를 적는다.
+- **확장성**: 값이나 종류가 늘어날 곳은 분기를 여러 서비스에 흩어 두지 말고 enum 이나 설정 한곳에 모은다. 날짜와 기간은 코드에 박지 않는다. 지금 필요 없는 옵션이나 추상화를 미리 만들지는 않는다.
+- **지속가능성**: 새로 만들기 전에 기존 서비스와 `global/`을 찾아 쓴다. 의존성은 꼭 필요할 때만 추가한다. 쓰지 않게 된 코드는 같은 작업에서 지운다. 동작이나 구조가 바뀌면 관련 문서와 `.claude/rules/`도 함께 고친다.
 
 ## 개발 프로세스
 
 - CRITICAL: 버그 수정 시 **재현 테스트를 먼저 작성**하고, 실패를 확인한 뒤 고친다.
 - CRITICAL: 권한·가시성 로직을 수정하면 반드시 테스트를 추가한다. 회귀 시 보안 사고로 이어진다.
-- 커밋 메시지는 conventional commits를 따른다 (`feat:`, `fix:`, `test:`, `refactor:`, `chore:`).
-- 브랜치는 `feature/{기능}` → `develop` → `main` 순으로 올린다.
+- 작업 브랜치 → `develop` → `main` 순으로 올린다.
+
+### 작업 순서
+
+1. **이슈를 먼저 만든다.** 코드를 고치기 전에 같은 이슈가 있는지 찾고, 없으면 만든다. `develop` → `main` 릴리스 PR 은 예외다.
+2. `develop`에서 브랜치를 만든다.
+3. 작은 단위로 커밋한다.
+4. `./gradlew cleanTest test`를 통과시킨다.
+5. `develop`으로 PR 을 올린다. PR 하나에는 이슈 하나의 변경만 담는다.
+
+### 이슈
+
+`.github/ISSUE_TEMPLATE/`의 템플릿을 골라 항목을 그대로 채운다. `gh issue create --body`는 템플릿을 자동으로 넣지 않으므로, 파일을 읽고 같은 제목 형식과 항목으로 쓴다.
+
+| 종류 | 템플릿 | 제목 |
+|---|---|---|
+| 새 기능 | `신규-기능-개발.md` | `[Feat] {제목}` |
+| 버그 | `문제-수정-요청.md` | `[NeedFix] {제목}` |
+| 리팩터링·정리·문서 | `할일-요청.md` | `[Todo] {제목}` |
+
+### 브랜치
+
+`{종류}/{영문 소문자 내용}` 형식으로, 이름만 보고 무엇을 하는지 알 수 있게 짓는다. 단어는 하이픈 하나로 잇고 2~4단어로 쓴다. 만들기 전에 기존 이름을 보고 같은 기능은 같은 단어를 쓴다.
+
+```bash
+gh pr list --state merged --limit 30 --json headRefName --jq '.[].headRefName'
+```
+
+- 종류: `feature`, `fix`, `refactor`, `chore`, `docs`
+- 좋은 예: `feature/recruit-member-alert`, `fix/upload-validation`
+- 쓰지 않는다: `claude/brave-gauss-fg78zz`(도구가 만든 임의 이름), `feature/issue-5`(번호만 있는 이름). 도구가 이런 이름을 만들었으면 push 전에 바꾼다.
+
+### 커밋
+
+- 형식은 `{종류}(#이슈번호): 내용` 이다. 예: `fix(#399): 파일 업로드 검증 방식 개선`
+- 종류: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
+- **커밋 하나에는 한 가지 변경만 담는다.** 리팩터링과 기능 변경, 포맷 정리와 로직 수정을 섞지 않는다. 각 커밋은 그 자체로 빌드되어야 한다.
+- `git add .` 대신 파일을 지정하고, 커밋 전에 `git diff --cached`로 무관한 변경이 없는지 확인한다.
+
+### PR
+
+- `.github/PULL_REQUEST_TEMPLATE.md`의 항목과 체크리스트를 그대로 채운다. `gh pr create --body`도 템플릿을 자동으로 넣지 않는다.
+- 제목은 `{종류}(#이슈번호): 제목`, 본문에는 `Closes #이슈번호`를 적는다.
+- 확인하지 못한 항목은 체크하지 않고, 하지 못한 검증은 본문에 적는다.
 
 ## 명령어
 
@@ -37,7 +86,7 @@
 ./gradlew compileTestJava  # 테스트 컴파일만 확인
 ```
 
-로컬 실행에는 PostgreSQL·Redis와 `.env`가 필요하다. 두 파일 모두 리포에 포함되지 않으므로 팀에서 별도로 받는다.
+로컬 실행에는 PostgreSQL·Redis를 띄우는 `docker-compose-local.yml`과 `.env`가 필요하다. 두 파일 모두 리포에 포함되지 않으므로 팀에서 별도로 받는다.
 
 ## ⚠️ 이 프로젝트의 함정
 
