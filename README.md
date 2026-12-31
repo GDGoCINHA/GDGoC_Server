@@ -38,12 +38,6 @@ GDGoC INHA 테크팀이 학기마다 이어서 만들고 있습니다.
 
 Java 21 · Spring Boot 3.5 · Spring Data JPA · QueryDSL · PostgreSQL · Flyway · Redis · AWS S3
 
-## 문서
-
-- [아키텍처](docs/ARCHITECTURE.md)
-- [설계 결정 기록](docs/ADR.md)
-- [학기 전환](docs/SEMESTER_TRANSITION.md)
-
 ## 문의
 
 - 이메일: [gdsc.inha@gmail.com](mailto:gdsc.inha@gmail.com)
