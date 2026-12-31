@@ -31,7 +31,6 @@ ext {
     flywayVersion = '11.19.0'
     postgresVersion = '42.7.3'
     hibernateTypes60 = '2.21.1'
-    dotenvVersion = '5.2.2'
     querydslVersion = '6.10.1'
     jjwtVersion = '0.13.0'
     googleApiClientVersion = '2.6.0'
@@ -53,7 +52,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-aop'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
-    implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-mail'
 
     // --- Swagger / OpenAPI (springdoc) ---
@@ -91,9 +90,6 @@ dependencies {
     // --- Flyway ---
     implementation "org.flywaydb:flyway-core:${flywayVersion}"
     implementation "org.flywaydb:flyway-database-postgresql:${flywayVersion}"
-
-    // --- 환경변수(.env) ---
-    implementation "io.github.cdimascio:java-dotenv:${dotenvVersion}"
 
     // --- Lombok ---
     compileOnly 'org.projectlombok:lombok'
