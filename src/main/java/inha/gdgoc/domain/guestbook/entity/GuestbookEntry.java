@@ -32,7 +32,5 @@ public class GuestbookEntry {
         this.name = name;
     }
 
-    public boolean isWon() {return wonAt != null;}
-
     public void markWon() {this.wonAt = LocalDateTime.now();}
 }

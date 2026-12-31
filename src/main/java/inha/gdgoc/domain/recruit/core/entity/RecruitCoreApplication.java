@@ -184,10 +184,4 @@ public class RecruitCoreApplication extends BaseEntity {
         this.reviewedBy = reviewerId;
         this.resultNote = note;
     }
-
-    public void moveToReview(Long reviewerId, Instant reviewedAt) {
-        this.resultStatus = RecruitCoreResultStatus.IN_REVIEW;
-        this.reviewedAt = reviewedAt;
-        this.reviewedBy = reviewerId;
-    }
 }

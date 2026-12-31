@@ -34,8 +34,4 @@ public class ManitoSession extends BaseEntity {
         this.code = code;
         this.title = title;
     }
-
-    public void changeTitle(String title) {
-        this.title = title;
-    }
 }

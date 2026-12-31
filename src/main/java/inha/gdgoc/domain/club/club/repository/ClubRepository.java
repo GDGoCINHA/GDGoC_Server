@@ -5,7 +5,6 @@ import inha.gdgoc.domain.club.club.enums.ClubCategory;
 import inha.gdgoc.domain.club.club.enums.ClubRecruitStatus;
 import inha.gdgoc.domain.club.club.enums.ClubStatus;
 import java.util.Collection;
-import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -44,6 +43,4 @@ public interface ClubRepository extends JpaRepository<Club, Long> {
       @Param("recruitStatus") ClubRecruitStatus recruitStatus,
       @Param("keyword") String keyword,
       Pageable pageable);
-
-  List<Club> findAllByLeaderIdIn(Collection<Long> leaderIds);
 }

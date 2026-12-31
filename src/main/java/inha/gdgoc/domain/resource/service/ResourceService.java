@@ -55,6 +55,6 @@ public class ResourceService {
             request.contentType(),
             request.fileSize()
         );
-        return new PresignedUploadResponse(presignedUpload.key(), presignedUpload.uploadUrl());
+        return PresignedUploadResponse.from(presignedUpload);
     }
 }

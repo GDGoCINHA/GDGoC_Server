@@ -9,7 +9,6 @@ import inha.gdgoc.domain.eventapplication.enums.QuestionType;
 import inha.gdgoc.domain.eventapplication.exception.EventApplicationErrorCode;
 import inha.gdgoc.global.exception.BusinessException;
 import java.util.List;
-import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;

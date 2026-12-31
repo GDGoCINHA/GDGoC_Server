@@ -13,9 +13,6 @@ import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.recruit.member.dto.request.ApplicationRequest;
 import inha.gdgoc.domain.recruit.member.dto.request.RecruitMemberRequest;
-import inha.gdgoc.domain.recruit.member.dto.response.CheckEmailResponse;
-import inha.gdgoc.domain.recruit.member.dto.response.CheckPhoneNumberResponse;
-import inha.gdgoc.domain.recruit.member.dto.response.CheckStudentIdResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
@@ -181,31 +178,7 @@ public class RecruitMemberService {
                 contentType,
                 fileSize
         );
-        return new PresignedUploadResponse(presignedUpload.key(), presignedUpload.uploadUrl());
-    }
-
-    // 중복 확인 3종은 전부 이번 학기만 본다. 전역으로 보면 지난 학기 지원자가
-    // 「중복입니다」에 걸려 이번 학기 지원을 시작조차 못 한다.
-    public CheckStudentIdResponse isRegisteredStudentId(String studentId) {
-        boolean exists = recruitMemberRepository.existsByStudentIdAndAdmissionSemester(
-                studentId, currentSemesterService.current());
-
-        return new CheckStudentIdResponse(exists);
-    }
-
-    public CheckPhoneNumberResponse isRegisteredPhoneNumber(String phoneNumber) {
-        String cleanPhone = normalizePhoneNumber(phoneNumber);
-        boolean exists = recruitMemberRepository.existsByPhoneNumberAndAdmissionSemester(
-                cleanPhone, currentSemesterService.current());
-
-        return new CheckPhoneNumberResponse(exists);
-    }
-
-    public CheckEmailResponse isRegisteredEmail(String email) {
-        boolean exists = recruitMemberRepository.existsByEmailIgnoreCaseAndAdmissionSemester(
-                email.trim(), currentSemesterService.current());
-
-        return new CheckEmailResponse(exists);
+        return PresignedUploadResponse.from(presignedUpload);
     }
 
     /** @param canViewArchived 지난 학기 지원서까지 볼 수 있는 사람인가 (LEAD 이상 또는 HR팀) */

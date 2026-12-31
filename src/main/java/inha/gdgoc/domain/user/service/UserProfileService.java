@@ -82,7 +82,7 @@ public class UserProfileService {
         String url;
         try {
             String key = s3Service.upload(userId, S3KeyType.profile, file);
-            url = s3Service.getS3FileUrl(key);
+            url = s3Service.getPublicFileUrl(key);
         } catch (IOException e) {
             log.warn("프로필 이미지 S3 업로드 실패 - userId: {}", userId, e);
             throw new UserException(INVALID_IMAGE_FILE);

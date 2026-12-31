@@ -195,20 +195,6 @@ public class CoreAttendanceService {
         }).toList();
     }
 
-    /**
-     * userIds 로부터 단일 팀을 추론 (다르면 empty)
-     */
-    @Transactional(readOnly = true)
-    public Optional<TeamType> inferTeamFromUserIds(List<Long> userIds) {
-        if (userIds == null || userIds.isEmpty()) return Optional.empty();
-        var users = userRepository.findAllById(userIds).stream().filter(u -> u.getTeam() != null).toList();
-        if (users.isEmpty()) return Optional.empty();
-
-        TeamType first = users.get(0).getTeam();
-        boolean same = users.stream().allMatch(u -> first == u.getTeam());
-        return same ? Optional.of(first) : Optional.empty();
-    }
-
     /* ===================== Summary ===================== */
 
     @Transactional(readOnly = true)
