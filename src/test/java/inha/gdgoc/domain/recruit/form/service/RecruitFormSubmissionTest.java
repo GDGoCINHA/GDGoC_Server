@@ -142,13 +142,12 @@ class RecruitFormSubmissionTest {
             });
     }
 
-    // 저장된 키가 그대로 나가면 파일이 열리지 않고, 서명 주소를 저장하면 곧 만료된다.
+    // 키에는 올린 사람의 번호가 들어 있고, 주소를 주면 로그인하지 않고도 열 수 있다.
     @Test
-    void 파일_답변은_키로_저장하고_볼_때_서명한_주소로_준다() {
+    void 파일_답변은_키로_저장하고_볼_때는_id와_이름만_준다() {
         documentService.saveForm(RecruitType.CORE, 0, form(file("file", 1)), null);
         String key = S3KeyType.recruitForm.prefixOf(applicant.getId())
             + "123e4567-e89b-12d3-a456-426614174000-포트폴리오.pdf";
-        when(s3Service.getPrivateFileUrl(key)).thenReturn("https://signed");
         Long id = submitCore(1, Map.of("file", List.of(key)));
         reload();
 
@@ -156,7 +155,7 @@ class RecruitFormSubmissionTest {
             .extracting(RecruitFormAnswer::value).containsExactly(List.of(key));
         assertThat(coreAnswers(id)).extracting(RecruitFormAnswer::value)
             .containsExactly(List.of(new RecruitAnswerFile(
-                RecruitAnswerFile.idOf(key), "포트폴리오.pdf", "https://signed", null)));
+                RecruitAnswerFile.idOf(key), "포트폴리오.pdf", null)));
     }
 
     // 두 질문의 id 가 같아도 답이 섞이지 않아야 한다. id 는 공통과 팀에서 따로 만든다.

@@ -1,18 +1,19 @@
 package inha.gdgoc.domain.recruit.member.dto.response;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.member.entity.Answer;
+import inha.gdgoc.domain.recruit.member.enums.InputType;
 import java.util.List;
-import java.util.function.Function;
 
 public record AnswersResponse(
         List<AnswerResponse> answers
 ) {
-    public static AnswersResponse from(List<Answer> entities, ObjectMapper objectMapper, Function<String, RecruitAnswerFile> fileDescriber) {
+    /** 증빙 파일의 답은 S3 키라 싣지 않는다. {@link SpecifiedMemberResponse#proofFile()} 로 따로 준다. */
+    public static AnswersResponse from(List<Answer> entities, ObjectMapper objectMapper) {
         return new AnswersResponse(
                 entities.stream()
-                        .map(a -> AnswerResponse.from(a, objectMapper, fileDescriber))
+                        .filter(answer -> answer.getInputType() != InputType.PROOF_FILE)
+                        .map(answer -> AnswerResponse.from(answer, objectMapper))
                         .toList()
         );
     }

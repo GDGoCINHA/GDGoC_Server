@@ -1,6 +1,8 @@
 package inha.gdgoc.domain.resource.service;
 
 import inha.gdgoc.domain.resource.enums.S3KeyType;
+import inha.gdgoc.domain.resource.exception.ResourceErrorCode;
+import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.global.config.s3.S3Properties;
 import inha.gdgoc.global.exception.BusinessException;
 import inha.gdgoc.global.exception.GlobalErrorCode;
@@ -25,15 +27,12 @@ import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 @Service
 @RequiredArgsConstructor
 public class S3Service {
-
-    private static final Duration PRIVATE_URL_TTL = Duration.ofMinutes(10);
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
@@ -54,6 +53,7 @@ public class S3Service {
         return key;
     }
 
+    /** 공개 파일만 받는다. 지원서 파일은 서버가 내용을 검사하고, 제출한 뒤 바꿔치지 못하게 {@link #upload} 로 올린다. */
     public PresignedUpload createPresignedUpload(
         Long userId,
         S3KeyType s3key,
@@ -61,6 +61,9 @@ public class S3Service {
         String contentType,
         long fileSize
     ) {
+        if (!s3key.isPubliclyReadable()) {
+            throw new ResourceException(ResourceErrorCode.PRIVATE_FILE_PRESIGN_NOT_ALLOWED);
+        }
         UploadFilePolicy.validateType(s3key, originalFileName, contentType);
         String safeContentType = contentType == null || contentType.isBlank()
             ? "application/octet-stream"
@@ -78,8 +81,7 @@ public class S3Service {
             .putObjectRequest(putReq)
             .build();
         PresignedPutObjectRequest presignedReq = s3Presigner.presignPutObject(presignReq);
-        String publicUrl = s3key.isPubliclyReadable() ? getPublicFileUrl(key) : null;
-        return new PresignedUpload(key, presignedReq.url().toExternalForm(), publicUrl);
+        return new PresignedUpload(key, presignedReq.url().toExternalForm(), getPublicFileUrl(key));
     }
 
     /** 공개 파일을 읽는 주소. CDN 이 설정돼 있으면 CDN, 아니면 S3 주소다. 지원서·증빙에는 쓰지 않는다. */
@@ -97,26 +99,6 @@ public class S3Service {
         return s3Client.utilities()
             .getUrl(GetUrlRequest.builder().bucket(s3Properties.getBucket()).key(key).build())
             .toExternalForm();
-    }
-
-    /**
-     * 개인정보가 담긴 파일(지원서·증빙)을 여는 짧은 서명 URL. 만료되므로 저장하지 말고 응답을 만들 때마다 부른다.
-     *
-     * @param stored S3 키, 또는 과거 데이터처럼 전체 URL. 우리 버킷이 아닌 URL 은 그대로 돌려준다
-     */
-    public String getPrivateFileUrl(String stored) {
-        if (isForeignUrl(stored)) {
-            return stored;
-        }
-        GetObjectRequest getReq = GetObjectRequest.builder()
-            .bucket(s3Properties.getBucket())
-            .key(toKey(stored))
-            .responseContentDisposition("attachment")
-            .build();
-        return s3Presigner.presignGetObject(GetObjectPresignRequest.builder()
-            .signatureDuration(PRIVATE_URL_TTL)
-            .getObjectRequest(getReq)
-            .build()).url().toExternalForm();
     }
 
     /**
@@ -185,7 +167,7 @@ public class S3Service {
     public record PrivateFile(InputStream content, long size) {
     }
 
-    /** @param publicUrl 업로드한 뒤 읽을 주소. 공개하지 않는 용도면 null */
+    /** @param publicUrl 업로드한 뒤 읽을 주소 */
     public record PresignedUpload(String key, String uploadUrl, String publicUrl) {
     }
 }

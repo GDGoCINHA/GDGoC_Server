@@ -21,7 +21,7 @@ public enum S3KeyType {
 
     private final String value;
 
-    /** 누구나 여는 주소로 내보내도 되는 용도인가. 개인정보가 담기면 false 로 두고 서명 URL 로만 연다. */
+    /** 누구나 여는 주소로 내보내도 되는 용도인가. 개인정보가 담기면 false 로 두고 주소 없이 API 로만 주고받는다. */
     private final boolean publiclyReadable;
 
     S3KeyType(String value, boolean publiclyReadable) {
