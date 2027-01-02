@@ -34,10 +34,13 @@ import inha.gdgoc.domain.semester.repository.SemesterRepository;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
 import inha.gdgoc.support.AccessTokens;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -66,6 +69,7 @@ class RecruitFileDeliveryTest {
     private static final AdmissionSemester PAST = AdmissionSemester.Y26_1;
     private static final byte[] CONTENT = "%PDF-지원서".getBytes(StandardCharsets.UTF_8);
     private static final String KEY = "user/1/recruit/core/a.pdf";
+    private static final String IMAGE_KEY = "user/1/recruit/core/d.png";
     private static final String ANSWER_KEY = "user/1/recruit/form/b.pdf";
     private static final String PROOF_KEY = "user/1/recruit/member/c.pdf";
 
@@ -154,6 +158,38 @@ class RecruitFileDeliveryTest {
         request(path, accounts.bearer(UserRole.GUEST)).andExpect(status().isNotFound());
     }
 
+    @ParameterizedTest
+    @CsvSource({"MEMBER, 403", "CORE, 403", "LEAD, 200"})
+    void 작은_그림도_지원서를_볼_수_있는_사람만_받고_기록은_남지_않는다(UserRole role, int expected) throws Exception {
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB), "png", png);
+        when(s3Service.openPrivateFile(IMAGE_KEY)).thenReturn(
+            new PrivateFile(new ByteArrayInputStream(png.toByteArray()), png.size()));
+        Long id = coreApplicationOf(accounts.save(UserRole.GUEST));
+        User viewer = accounts.save(role);
+
+        ResultActions result = request(corePath(id, IMAGE_KEY) + "/thumbnail", accounts.bearer(viewer))
+            .andExpect(status().is(expected));
+
+        if (expected == 200) {
+            result.andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/jpeg"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+        }
+        assertThat(logsOf(viewer)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CORE, 403", "LEAD, 404"})
+    void 지난_학기_부원의_작은_그림도_지원서처럼_막는다(UserRole role, int expected) throws Exception {
+        String path = "/api/v1/recruit/member/" + memberApplication("0001", PAST)
+            + "/files/" + RecruitAnswerFile.idOf(PROOF_KEY) + "/thumbnail";
+
+        request(path, accounts.bearer(role)).andExpect(status().is(expected));
+
+        // PDF 는 그림이 아니라 S3 까지 가지 않는다.
+        verifyOpened(false);
+    }
+
     @Test
     void 로그인하지_않으면_열_수_없다() throws Exception {
         Long id = coreApplicationOf(accounts.save(UserRole.GUEST));
@@ -164,6 +200,7 @@ class RecruitFileDeliveryTest {
             "/api/v1/recruit/member/1/files/" + fileId,
             "/api/v1/recruit/member/applications/me/files/" + fileId)) {
             mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mockMvc.perform(get(path + "/thumbnail")).andExpect(status().isUnauthorized());
         }
         verifyOpened(false);
     }
@@ -213,7 +250,7 @@ class RecruitFileDeliveryTest {
             .user(applicant).session("2026-2").round(1).name("홍길동").studentId("12200001").phone("010")
             .major("CSE").email("a@inha.edu").team("TECH")
             .motivation("m").wish("w").strengths("s").pledge("p")
-            .fileUrls(List.of(KEY))
+            .fileUrls(List.of(KEY, IMAGE_KEY))
             .formAnswers(List.of(new RecruitFormAnswer(
                 "file", RecruitQuestionType.FILE, "포트폴리오", List.of(ANSWER_KEY))))
             .resultStatus(RecruitCoreResultStatus.SUBMITTED)
@@ -232,8 +269,11 @@ class RecruitFileDeliveryTest {
     }
 
     private ResultActions requestCore(String token, Long id, String key) throws Exception {
-        return request(
-            "/api/v1/recruit/core/applications/" + id + "/files/" + RecruitAnswerFile.idOf(key), token);
+        return request(corePath(id, key), token);
+    }
+
+    private static String corePath(Long id, String key) {
+        return "/api/v1/recruit/core/applications/" + id + "/files/" + RecruitAnswerFile.idOf(key);
     }
 
     private ResultActions requestMember(String token, Long id) throws Exception {

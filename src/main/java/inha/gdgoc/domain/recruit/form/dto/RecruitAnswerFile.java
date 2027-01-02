@@ -36,7 +36,8 @@ public record RecruitAnswerFile(String id, String name, String url, String exter
         }
     }
 
-    private static String nameOf(String stored) {
+    /** 저장된 값에서 올린 파일의 이름만 꺼낸다. */
+    public static String nameOf(String stored) {
         String path = stored;
         if (stored.startsWith("http://") || stored.startsWith("https://")) {
             path = decode(stored.split("[?#]", 2)[0]);

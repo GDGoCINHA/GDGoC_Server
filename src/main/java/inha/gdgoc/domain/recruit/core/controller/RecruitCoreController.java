@@ -128,4 +128,20 @@ public class RecruitCoreController {
         List<String> files = service.getStoredFilesForViewer(applicationId, me.getUserId(), me.getRole());
         return RecruitFileResponses.original(recruitFileService.open(files, fileId));
     }
+
+    /** 열람 기록은 남기지 않는다. 작은 그림만 나가고, 지원서를 연 기록이 이미 남는다. */
+    @Operation(
+        summary = "지원서 첨부 이미지의 작은 그림 (본인/운영진)",
+        security = {@SecurityRequirement(name = "BearerAuth")}
+    )
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/applications/{applicationId}/files/{fileId}/thumbnail")
+    public ResponseEntity<byte[]> getApplicationFileThumbnail(
+        @AuthenticationPrincipal CustomUserDetails me,
+        @PathVariable Long applicationId,
+        @PathVariable String fileId
+    ) {
+        List<String> files = service.getStoredFilesForViewer(applicationId, me.getUserId(), me.getRole());
+        return RecruitFileResponses.thumbnail(recruitFileService.thumbnail(files, fileId));
+    }
 }

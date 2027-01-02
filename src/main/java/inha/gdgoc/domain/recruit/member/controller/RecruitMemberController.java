@@ -178,6 +178,18 @@ public class RecruitMemberController {
         return RecruitFileResponses.original(recruitFileService.open(files, fileId));
     }
 
+    @Operation(summary = "나의 부원 지원서 첨부 이미지의 작은 그림", security = {@SecurityRequirement(name = "BearerAuth")})
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/applications/me/files/{fileId}/thumbnail")
+    public ResponseEntity<byte[]> getMyApplicationFileThumbnail(
+            @AuthenticationPrincipal CustomUserDetails me,
+            @PathVariable String fileId
+    ) {
+        List<String> files = recruitMemberService.findMyStoredFiles(me.getUserId());
+
+        return RecruitFileResponses.thumbnail(recruitFileService.thumbnail(files, fileId));
+    }
+
     @Operation(
             summary = "부원 지원서가 없는 이번 학기 운영진 조회",
             description = "지원자 목록에 나오지 않는 CORE·LEAD·ORGANIZER 입니다. 이름순으로 전부 반환합니다.",
@@ -236,6 +248,20 @@ public class RecruitMemberController {
         List<String> files = recruitMemberService.findStoredFiles(memberId, canViewArchived(me));
 
         return RecruitFileResponses.original(recruitFileService.open(files, fileId));
+    }
+
+    /** 열람 기록은 남기지 않는다. 작은 그림만 나가고, 지원서를 연 기록이 이미 남는다. */
+    @Operation(summary = "부원 지원서 첨부 이미지의 작은 그림", security = {@SecurityRequirement(name = "BearerAuth")})
+    @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @GetMapping("/{memberId}/files/{fileId}/thumbnail")
+    public ResponseEntity<byte[]> getMemberFileThumbnail(
+            @AuthenticationPrincipal CustomUserDetails me,
+            @PathVariable Long memberId,
+            @PathVariable String fileId
+    ) {
+        List<String> files = recruitMemberService.findStoredFiles(memberId, canViewArchived(me));
+
+        return RecruitFileResponses.thumbnail(recruitFileService.thumbnail(files, fileId));
     }
 
     @Operation(

@@ -27,4 +27,11 @@ public final class RecruitFileResponses {
             .contentLength(file.size())
             .body(new InputStreamResource(file.content()));
     }
+
+    public static ResponseEntity<byte[]> thumbnail(byte[] jpeg) {
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .contentType(MediaType.IMAGE_JPEG)
+            .body(jpeg);
+    }
 }
