@@ -11,7 +11,6 @@ import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -23,7 +22,6 @@ public class ResourceService {
     private final S3Service s3Service;
     private final AuthService authService;
 
-    @Transactional
     public S3ResultResponse uploadImage(Authentication authentication, MultipartFile file, S3KeyType s3KeyType) {
         if (file.getSize() > MAX_FILE_SIZE) {
             throw new ResourceException(ResourceErrorCode.INVALID_BIG_FILE);
@@ -38,7 +36,6 @@ public class ResourceService {
         }
     }
 
-    @Transactional(readOnly = true)
     public PresignedUploadResponse createPresignedUpload(
         Authentication authentication,
         PresignedUploadRequest request
