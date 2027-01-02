@@ -3,6 +3,7 @@ package inha.gdgoc.domain.recruit.member.dto.response;
 import static inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType.LONG_TEXT;
 import static inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType.MULTI_CHOICE;
 
+import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.member.enums.InputType;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,7 +11,8 @@ import inha.gdgoc.domain.recruit.member.entity.Answer;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import java.util.List;
-import java.util.function.UnaryOperator;
+import java.util.Optional;
+import java.util.function.Function;
 import java.time.Instant;
 
 public record SpecifiedMemberResponse(
@@ -28,17 +30,19 @@ public record SpecifiedMemberResponse(
         Instant createdAt,
         Instant updatedAt,
         AnswersResponse answers,
-        /** 제출 당시의 질문과 답변. 증빙 파일은 질문이 아니라 answers 에만 있다. */
-        List<RecruitFormAnswer> formAnswers
+        /** 제출 당시의 질문과 답변. 증빙 파일은 질문이 아니라 따로 있다. */
+        List<RecruitFormAnswer> formAnswers,
+        /** 재학 상태 증빙 파일. 내지 않았으면 null */
+        RecruitAnswerFile proofFile
 ) {
 
     public static SpecifiedMemberResponse from(
             RecruitMember member,
             List<Answer> answers,
             ObjectMapper objectMapper,
-            UnaryOperator<String> fileUrlSigner
+            Function<String, RecruitAnswerFile> fileDescriber
     ) {
-        AnswersResponse answersResponse = AnswersResponse.from(answers, objectMapper, fileUrlSigner);
+        AnswersResponse answersResponse = AnswersResponse.from(answers, objectMapper, fileDescriber);
         return new SpecifiedMemberResponse(
                 member.getId(),
                 member.getName(),
@@ -55,8 +59,14 @@ public record SpecifiedMemberResponse(
                 member.getUpdatedAt(),
                 answersResponse,
                 member.getFormAnswers() != null
-                        ? RecruitFormAnswer.withFileLinks(member.getFormAnswers(), fileUrlSigner)
-                        : toFormAnswers(answersResponse.answers())
+                        ? RecruitFormAnswer.withFiles(member.getFormAnswers(), fileDescriber)
+                        : toFormAnswers(answersResponse.answers()),
+                answers.stream()
+                        .map(answer -> AnswerResponse.storedProofFile(answer, objectMapper))
+                        .flatMap(Optional::stream)
+                        .findFirst()
+                        .map(fileDescriber)
+                        .orElse(null)
         );
     }
 

@@ -14,6 +14,14 @@ import inha.gdgoc.domain.resource.dto.response.PresignedUploadResponse;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.global.config.s3.S3Properties;
+import inha.gdgoc.global.exception.BusinessException;
+import inha.gdgoc.global.exception.GlobalErrorCode;
+import java.io.ByteArrayInputStream;
+import java.util.List;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -140,6 +148,35 @@ class ResourceServiceTest {
     void privateFileUrl_keepsForeignUrl() {
         assertThat(s3Service.getPrivateFileUrl("https://cdn.example.com/legacy.pdf"))
                 .isEqualTo("https://cdn.example.com/legacy.pdf");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "user/7/recruit/core/a b.pdf, user/7/recruit/core/a b.pdf",
+        S3_BASE + "/user/0/recruit/member/a%20b.pdf, user/0/recruit/member/a b.pdf",
+    })
+    void openPrivateFile_readsOurBucketByKey(String stored, String key) throws Exception {
+        when(s3Client.getObject(GetObjectRequest.builder().bucket("test-bucket").key(key).build()))
+                .thenReturn(new ResponseInputStream<>(
+                        GetObjectResponse.builder().contentLength(3L).build(),
+                        new ByteArrayInputStream(new byte[] {1, 2, 3})));
+
+        S3Service.PrivateFile file = s3Service.openPrivateFile(stored);
+
+        assertThat(file.size()).isEqualTo(3);
+        assertThat(file.content()).hasBinaryContent(new byte[] {1, 2, 3});
+    }
+
+    /** 우리 서버가 임의의 바깥 주소로 요청을 보내게 만들면 안 된다. */
+    @Test
+    void openPrivateFile_rejectsForeignUrlAndMissingFile() {
+        when(s3Client.getObject(any(GetObjectRequest.class))).thenThrow(NoSuchKeyException.builder().build());
+
+        for (String stored : List.of("https://cdn.example.com/legacy.pdf", "user/7/recruit/core/gone.pdf")) {
+            assertThatThrownBy(() -> s3Service.openPrivateFile(stored))
+                    .isInstanceOfSatisfying(BusinessException.class, ex ->
+                            assertThat(ex.getErrorCode()).isEqualTo(GlobalErrorCode.RESOURCE_NOT_FOUND));
+        }
     }
 
     /** CDN 을 켜도 예전 지원서의 S3 전체 주소는 계속 서명돼야 한다. */
