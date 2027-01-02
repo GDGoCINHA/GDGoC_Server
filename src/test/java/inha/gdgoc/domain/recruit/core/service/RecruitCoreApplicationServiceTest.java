@@ -31,6 +31,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import inha.gdgoc.domain.recruit.form.repository.RecruitDocumentRepository;
 import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
 import inha.gdgoc.domain.resource.exception.ResourceException;
+import inha.gdgoc.domain.recruit.form.service.RecruitFileService;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -97,7 +98,7 @@ class RecruitCoreApplicationServiceTest {
             userRepository,
             recruitCoreSessionResolver,
             majorNormalizer,
-            s3Service,
+            new RecruitFileService(s3Service),
             recruitDocumentService,
             OPEN_AT,
             CLOSE_AT,
@@ -348,7 +349,7 @@ class RecruitCoreApplicationServiceTest {
     @Test
     void constructor_whenOpenAtNotBeforeCloseAt_throws() {
         assertThatThrownBy(() -> new RecruitCoreApplicationService(
-            repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service, recruitDocumentService,
+            repository, userRepository, recruitCoreSessionResolver, majorNormalizer, new RecruitFileService(s3Service), recruitDocumentService,
             CLOSE_AT, OPEN_AT, Clock.fixed(DURING_OPEN, ZoneOffset.UTC)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("open-at");

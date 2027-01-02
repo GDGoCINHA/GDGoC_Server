@@ -17,6 +17,7 @@ import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
+import inha.gdgoc.domain.recruit.form.service.RecruitFileService;
 import inha.gdgoc.domain.recruit.member.entity.Answer;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
@@ -69,6 +70,7 @@ public class RecruitMemberService {
     private final S3Service s3Service;
     private final MajorNormalizer majorNormalizer;
     private final RecruitDocumentService recruitDocumentService;
+    private final RecruitFileService recruitFileService;
 
     /**
      * 지원을 접수한다.
@@ -241,7 +243,7 @@ public class RecruitMemberService {
         List<Answer> answers = answerRepository
                 .findByRecruitMemberAndSurveyType(member, SurveyType.RECRUIT);
 
-        return SpecifiedMemberResponse.from(member, answers, objectMapper, s3Service::getPrivateFileUrl);
+        return SpecifiedMemberResponse.from(member, answers, objectMapper, recruitFileService::describe);
     }
 
     /**

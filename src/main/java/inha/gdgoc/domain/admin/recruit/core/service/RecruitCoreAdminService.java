@@ -10,7 +10,7 @@ import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
-import inha.gdgoc.domain.resource.service.S3Service;
+import inha.gdgoc.domain.recruit.form.service.RecruitFileService;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecruitCoreAdminService {
 
     private final RecruitCoreApplicationRepository repository;
-    private final S3Service s3Service;
+    private final RecruitFileService recruitFileService;
     private final RecruitCoreReviewAccess access;
     private final RecruitCoreInterviewerRepository interviewerRepository;
 
@@ -61,7 +61,7 @@ public class RecruitCoreAdminService {
         RecruitCoreApplication application = access.forRead(applicationId, reviewerId);
         return RecruitCoreApplicantDetailResponse.forReviewer(
             application,
-            s3Service::getPrivateFileUrl,
+            recruitFileService::describe,
             findPreviousApplications(application));
     }
 

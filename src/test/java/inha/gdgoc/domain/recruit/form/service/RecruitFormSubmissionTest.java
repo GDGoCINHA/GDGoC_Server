@@ -155,7 +155,8 @@ class RecruitFormSubmissionTest {
         assertThat(coreRepository.findById(id).orElseThrow().getFormAnswers())
             .extracting(RecruitFormAnswer::value).containsExactly(List.of(key));
         assertThat(coreAnswers(id)).extracting(RecruitFormAnswer::value)
-            .containsExactly(List.of(new RecruitAnswerFile("포트폴리오.pdf", "https://signed")));
+            .containsExactly(List.of(new RecruitAnswerFile(
+                RecruitAnswerFile.idOf(key), "포트폴리오.pdf", "https://signed", null)));
     }
 
     // 두 질문의 id 가 같아도 답이 섞이지 않아야 한다. id 는 공통과 팀에서 따로 만든다.

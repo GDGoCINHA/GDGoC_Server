@@ -100,24 +100,38 @@ public class S3Service {
      * @param stored S3 키, 또는 과거 데이터처럼 전체 URL. 우리 버킷이 아닌 URL 은 그대로 돌려준다
      */
     public String getPrivateFileUrl(String stored) {
-        String key = stored;
-        if (stored.startsWith("http://") || stored.startsWith("https://")) {
-            String bucketUrl = getS3FileUrl("_").replaceAll("_$", "");
-            if (!stored.startsWith(bucketUrl)) {
-                return stored;
-            }
-            key = URLDecoder.decode(
-                stored.substring(bucketUrl.length()).replace("+", "%2B"), StandardCharsets.UTF_8);
+        if (isForeignUrl(stored)) {
+            return stored;
         }
         GetObjectRequest getReq = GetObjectRequest.builder()
             .bucket(s3Properties.getBucket())
-            .key(key)
+            .key(toKey(stored))
             .responseContentDisposition("attachment")
             .build();
         return s3Presigner.presignGetObject(GetObjectPresignRequest.builder()
             .signatureDuration(PRIVATE_URL_TTL)
             .getObjectRequest(getReq)
             .build()).url().toExternalForm();
+    }
+
+    /** 과거 데이터에 남아 있는, 우리 버킷이 아닌 곳의 주소인가. */
+    public boolean isForeignUrl(String stored) {
+        return isUrl(stored) && !stored.startsWith(getBucketUrl());
+    }
+
+    private String toKey(String stored) {
+        return isUrl(stored)
+            ? URLDecoder.decode(
+                stored.substring(getBucketUrl().length()).replace("+", "%2B"), StandardCharsets.UTF_8)
+            : stored;
+    }
+
+    private static boolean isUrl(String stored) {
+        return stored.startsWith("http://") || stored.startsWith("https://");
+    }
+
+    private String getBucketUrl() {
+        return getS3FileUrl("_").replaceAll("_$", "");
     }
 
     /**
