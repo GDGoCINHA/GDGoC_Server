@@ -7,7 +7,6 @@ import static inha.gdgoc.domain.recruit.member.exception.RecruitMemberErrorCode.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
-import inha.gdgoc.domain.resource.dto.response.PresignedUploadResponse;
 import inha.gdgoc.domain.resource.exception.ResourceErrorCode;
 import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.domain.resource.service.S3Service;
@@ -57,7 +56,6 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 @Service
 public class RecruitMemberService {
-    private static final long MAX_PROOF_FILE_SIZE = 10 * 1024 * 1024;
     private static final String INHA_EMAIL_DOMAIN = "@inha.edu";
     private static final String PROOF_FILE_KEY = "proofFileUrl";
     /** 양식이 고정이던 때의 질문. 예전 화면은 이 이름으로 답을 보내고, answer 표에도 이 질문만 담긴다. */
@@ -163,26 +161,6 @@ public class RecruitMemberService {
         } catch (Exception e) {
             throw new RuntimeException("증빙 파일 업로드 중 오류가 발생했습니다.", e);
         }
-    }
-
-    public PresignedUploadResponse createProofFilePresignedUpload(
-            Long userId,
-            String fileName,
-            String contentType,
-            Long fileSize
-    ) {
-        if (fileSize == null || fileSize > MAX_PROOF_FILE_SIZE) {
-            throw new ResourceException(ResourceErrorCode.INVALID_BIG_FILE);
-        }
-
-        S3Service.PresignedUpload presignedUpload = s3Service.createPresignedUpload(
-                userId,
-                S3KeyType.recruitMember,
-                fileName,
-                contentType,
-                fileSize
-        );
-        return PresignedUploadResponse.from(presignedUpload);
     }
 
     /** @param canViewArchived 지난 학기 지원서까지 볼 수 있는 사람인가 (LEAD 이상 또는 HR팀) */

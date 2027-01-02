@@ -22,7 +22,7 @@ public class RecruitFileService {
 
     /** @param stored 지원서에 저장된 값. S3 키, 또는 과거 데이터처럼 전체 URL */
     public RecruitAnswerFile describe(String stored) {
-        return RecruitAnswerFile.of(stored, s3Service.getPrivateFileUrl(stored), s3Service.isForeignUrl(stored));
+        return RecruitAnswerFile.of(stored, s3Service.isForeignUrl(stored));
     }
 
     /**

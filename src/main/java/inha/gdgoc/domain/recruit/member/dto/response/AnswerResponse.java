@@ -3,27 +3,22 @@ package inha.gdgoc.domain.recruit.member.dto.response;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.member.entity.Answer;
 import inha.gdgoc.domain.recruit.member.enums.InputType;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
 
 public record AnswerResponse(
         Long id,
         InputType inputType,
         Object responseValue
 ) {
-    public static AnswerResponse from(Answer answer, ObjectMapper om, Function<String, RecruitAnswerFile> fileDescriber) {
-        Object value = storedProofFile(answer, om)
-                .<Object>map(stored -> fileDescriber.apply(stored).url())
-                .orElseGet(() -> toFriendlyValue(answer.getResponseValue(), om));
+    public static AnswerResponse from(Answer answer, ObjectMapper om) {
         return new AnswerResponse(
                 answer.getId(),
                 answer.getInputType(),
-                value
+                toFriendlyValue(answer.getResponseValue(), om)
         );
     }
 

@@ -1,5 +1,7 @@
 package inha.gdgoc.domain.recruit.form.controller;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static inha.gdgoc.domain.semester.SemesterFixtures.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -203,6 +205,27 @@ class RecruitFileDeliveryTest {
             mockMvc.perform(get(path + "/thumbnail")).andExpect(status().isUnauthorized());
         }
         verifyOpened(false);
+    }
+
+    /** 주소나 키가 응답에 실리면 화면에 그리지 않아도 개발자 도구로 읽힌다. */
+    @Test
+    void 지원서_응답에는_저장소_주소와_키가_없다() throws Exception {
+        User applicant = accounts.save(UserRole.GUEST);
+        Long coreId = coreApplicationOf(applicant);
+        Long memberId = memberApplication("0001", NOW);
+        String lead = accounts.bearer(UserRole.LEAD);
+
+        for (String path : List.of(
+            "/api/v1/recruit/core/applications/" + coreId,
+            "/api/v1/admin/recruit/core/applications/" + coreId,
+            "/api/v1/recruit/member/" + memberId)) {
+            request(path, lead)
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(RecruitAnswerFile.idOf(
+                    path.contains("member") ? PROOF_KEY : KEY))))
+                .andExpect(content().string(not(containsString("amazonaws"))))
+                .andExpect(content().string(not(containsString("/recruit/"))));
+        }
     }
 
     @Test

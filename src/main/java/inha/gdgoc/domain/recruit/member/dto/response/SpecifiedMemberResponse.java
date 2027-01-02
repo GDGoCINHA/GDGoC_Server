@@ -5,7 +5,6 @@ import static inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType.MULTI_CHO
 
 import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
-import inha.gdgoc.domain.recruit.member.enums.InputType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import inha.gdgoc.domain.recruit.member.entity.Answer;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
@@ -42,7 +41,7 @@ public record SpecifiedMemberResponse(
             ObjectMapper objectMapper,
             Function<String, RecruitAnswerFile> fileDescriber
     ) {
-        AnswersResponse answersResponse = AnswersResponse.from(answers, objectMapper, fileDescriber);
+        AnswersResponse answersResponse = AnswersResponse.from(answers, objectMapper);
         return new SpecifiedMemberResponse(
                 member.getId(),
                 member.getName(),
@@ -73,7 +72,6 @@ public record SpecifiedMemberResponse(
     /** 양식을 고칠 수 있기 전에 낸 지원서는 그때의 고정 질문으로 돌려준다. */
     private static List<RecruitFormAnswer> toFormAnswers(List<AnswerResponse> answers) {
         return answers.stream()
-                .filter(answer -> answer.inputType() != InputType.PROOF_FILE)
                 .map(answer -> new RecruitFormAnswer(
                         answer.inputType().getQuestion(),
                         answer.responseValue() instanceof List<?> ? MULTI_CHOICE : LONG_TEXT,
