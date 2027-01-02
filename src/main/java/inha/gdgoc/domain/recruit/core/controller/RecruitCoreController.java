@@ -8,6 +8,8 @@ import inha.gdgoc.domain.recruit.core.dto.response.RecruitCoreMyApplicationRespo
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCorePeriodResponse;
 import inha.gdgoc.domain.recruit.core.dto.response.RecruitCorePrefillResponse;
 import inha.gdgoc.domain.recruit.core.service.RecruitCoreApplicationService;
+import inha.gdgoc.domain.recruit.form.controller.RecruitFileResponses;
+import inha.gdgoc.domain.recruit.form.service.RecruitFileService;
 import inha.gdgoc.global.audit.AuditAction;
 import inha.gdgoc.global.config.jwt.TokenProvider.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class RecruitCoreController {
 
     private final RecruitCoreApplicationService service;
+    private final RecruitFileService recruitFileService;
 
     // 인증을 걸지 않는다. 모집 시작 전에도 200 이어야 웹이 로그인을 요구하지 않고
     // "아직 시작 전" 안내를 띄울 수 있다.
@@ -107,5 +111,21 @@ public class RecruitCoreController {
         RecruitCoreApplicantDetailResponse response =
             service.getApplicantDetailForViewer(applicationId, me.getUserId(), me.getRole());
         return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+        summary = "지원서 첨부 파일 (본인/운영진)",
+        security = {@SecurityRequirement(name = "BearerAuth")}
+    )
+    @PreAuthorize("isAuthenticated()")
+    @AuditAction("운영진 지원서 첨부 파일 열람")
+    @GetMapping("/applications/{applicationId}/files/{fileId}")
+    public ResponseEntity<Resource> getApplicationFile(
+        @AuthenticationPrincipal CustomUserDetails me,
+        @PathVariable Long applicationId,
+        @PathVariable String fileId
+    ) {
+        List<String> files = service.getStoredFilesForViewer(applicationId, me.getUserId(), me.getRole());
+        return RecruitFileResponses.original(recruitFileService.open(files, fileId));
     }
 }

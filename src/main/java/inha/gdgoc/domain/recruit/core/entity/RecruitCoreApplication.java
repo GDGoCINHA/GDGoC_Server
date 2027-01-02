@@ -20,6 +20,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -136,6 +137,14 @@ public class RecruitCoreApplication extends BaseEntity {
 
     public Long getId() {
         return id;
+    }
+
+    /** 이 지원서에 붙은 모든 파일의 S3 키. 첨부 칸과 파일 질문의 답을 합친다. */
+    public List<String> storedFiles() {
+        return Stream.concat(
+                fileUrls == null ? Stream.empty() : fileUrls.stream(),
+                formAnswers == null ? Stream.empty() : formAnswers.stream().flatMap(answer -> answer.storedFiles().stream()))
+            .toList();
     }
 
     public boolean isOwnedBy(Long userId) {

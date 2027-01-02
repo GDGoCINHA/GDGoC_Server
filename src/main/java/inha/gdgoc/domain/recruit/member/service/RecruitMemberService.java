@@ -13,6 +13,7 @@ import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.recruit.member.dto.request.ApplicationRequest;
 import inha.gdgoc.domain.recruit.member.dto.request.RecruitMemberRequest;
+import inha.gdgoc.domain.recruit.member.dto.response.AnswerResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
 import inha.gdgoc.domain.recruit.common.enums.RecruitType;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
@@ -42,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -185,13 +187,30 @@ public class RecruitMemberService {
 
     /** @param canViewArchived 지난 학기 지원서까지 볼 수 있는 사람인가 (LEAD 이상 또는 HR팀) */
     public SpecifiedMemberResponse findSpecifiedMember(Long id, boolean canViewArchived) {
+        return toSpecifiedMemberResponse(getViewableMember(id, canViewArchived));
+    }
+
+    /** 지원서에 붙은 파일의 S3 키. 지원서를 볼 수 있는 사람만 얻는다. */
+    public List<String> findStoredFiles(Long id, boolean canViewArchived) {
+        return storedFilesOf(getViewableMember(id, canViewArchived));
+    }
+
+    private RecruitMember getViewableMember(Long id, boolean canViewArchived) {
         RecruitMember member = recruitMemberRepository.findById(id)
                 .orElseThrow(() -> new RecruitMemberException(RECRUIT_MEMBER_NOT_FOUND));
         if (!canViewArchived && currentSemesterService.isClosed(member.getAdmissionSemester())) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
         }
+        return member;
+    }
 
-        return toSpecifiedMemberResponse(member);
+    private List<String> storedFilesOf(RecruitMember member) {
+        Stream<String> proofFile = findAnswers(member).stream()
+                .flatMap(answer -> AnswerResponse.storedProofFile(answer, objectMapper).stream());
+        Stream<String> answerFiles = member.getFormAnswers() == null
+                ? Stream.empty()
+                : member.getFormAnswers().stream().flatMap(answer -> answer.storedFiles().stream());
+        return Stream.concat(proofFile, answerFiles).toList();
     }
 
     /**
@@ -202,15 +221,22 @@ public class RecruitMemberService {
      */
     @Transactional(readOnly = true)
     public SpecifiedMemberResponse findMyApplication(Long userId) {
+        return toSpecifiedMemberResponse(getMyMember(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> findMyStoredFiles(Long userId) {
+        return storedFilesOf(getMyMember(userId));
+    }
+
+    private RecruitMember getMyMember(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND));
         AdmissionSemester semester = currentSemesterService.current();
-        RecruitMember member = recruitMemberRepository
+        return recruitMemberRepository
                 .findByEmailIgnoreCaseAndAdmissionSemester(user.getEmail().trim(), semester)
                 .or(() -> findByAccountStudentId(user, semester))
                 .orElseThrow(() -> new RecruitMemberException(RECRUIT_MEMBER_NOT_FOUND));
-
-        return toSpecifiedMemberResponse(member);
     }
 
     /**
@@ -240,10 +266,12 @@ public class RecruitMemberService {
     }
 
     private SpecifiedMemberResponse toSpecifiedMemberResponse(RecruitMember member) {
-        List<Answer> answers = answerRepository
-                .findByRecruitMemberAndSurveyType(member, SurveyType.RECRUIT);
+        return SpecifiedMemberResponse.from(
+                member, findAnswers(member), objectMapper, recruitFileService::describe);
+    }
 
-        return SpecifiedMemberResponse.from(member, answers, objectMapper, recruitFileService::describe);
+    private List<Answer> findAnswers(RecruitMember member) {
+        return answerRepository.findByRecruitMemberAndSurveyType(member, SurveyType.RECRUIT);
     }
 
     /**

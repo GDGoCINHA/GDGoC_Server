@@ -258,16 +258,27 @@ public class RecruitCoreApplicationService {
         Long viewerId,
         UserRole viewerRole
     ) {
+        RecruitCoreApplication application = getViewableApplication(applicationId, viewerId, viewerRole);
+        // LEAD 이상이라도 본인 지원서의 심사 메모는 볼 수 없다.
+        boolean includeReview = !application.isOwnedBy(viewerId);
+        return RecruitCoreApplicantDetailResponse.from(
+            application, recruitFileService::describe, includeReview);
+    }
+
+    /** 지원서에 붙은 파일의 S3 키. 지원서를 볼 수 있는 사람만 얻는다. */
+    @Transactional(readOnly = true)
+    public List<String> getStoredFilesForViewer(Long applicationId, Long viewerId, UserRole viewerRole) {
+        return getViewableApplication(applicationId, viewerId, viewerRole).storedFiles();
+    }
+
+    /** 지원서는 본인과 LEAD 이상만 본다. */
+    private RecruitCoreApplication getViewableApplication(Long applicationId, Long viewerId, UserRole viewerRole) {
         RecruitCoreApplication application = repository.findById(applicationId)
             .orElseThrow(RecruitCoreApplicationNotFoundException::new);
-        boolean owner = application.isOwnedBy(viewerId);
-        // LEAD 이상이라도 본인 지원서의 심사 메모는 볼 수 없다.
-        boolean privileged = !owner && UserRole.hasAtLeast(viewerRole, UserRole.LEAD);
-        if (!privileged && !owner) {
+        if (!application.isOwnedBy(viewerId) && !UserRole.hasAtLeast(viewerRole, UserRole.LEAD)) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
         }
-        return RecruitCoreApplicantDetailResponse.from(
-            application, recruitFileService::describe, privileged);
+        return application;
     }
 
     private static String textOf(List<RecruitFormAnswer> answers, String questionId) {

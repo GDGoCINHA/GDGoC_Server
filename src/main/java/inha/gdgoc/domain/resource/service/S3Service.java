@@ -2,7 +2,10 @@ package inha.gdgoc.domain.resource.service;
 
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.global.config.s3.S3Properties;
+import inha.gdgoc.global.exception.BusinessException;
+import inha.gdgoc.global.exception.GlobalErrorCode;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -11,9 +14,11 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.GetUrlRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
@@ -114,6 +119,24 @@ public class S3Service {
             .build()).url().toExternalForm();
     }
 
+    /**
+     * 개인정보가 담긴 파일을 연다. 부르는 쪽이 권한을 확인하고, 스트림을 끝까지 읽거나 닫아야 한다.
+     *
+     * @param stored S3 키, 또는 우리 버킷의 전체 URL
+     */
+    public PrivateFile openPrivateFile(String stored) {
+        if (isForeignUrl(stored)) {
+            throw new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND);
+        }
+        try {
+            ResponseInputStream<GetObjectResponse> object = s3Client.getObject(
+                GetObjectRequest.builder().bucket(s3Properties.getBucket()).key(toKey(stored)).build());
+            return new PrivateFile(object, object.response().contentLength());
+        } catch (NoSuchKeyException e) {
+            throw new BusinessException(GlobalErrorCode.RESOURCE_NOT_FOUND);
+        }
+    }
+
     /** 과거 데이터에 남아 있는, 우리 버킷이 아닌 곳의 주소인가. */
     public boolean isForeignUrl(String stored) {
         return isUrl(stored) && !stored.startsWith(getBucketUrl());
@@ -157,6 +180,9 @@ public class S3Service {
             : originalFileName.replaceAll("[\\\\/]", "_");
         String fileName = UUID.randomUUID() + "-" + safeFileName;
         return s3key.prefixOf(userId) + fileName;
+    }
+
+    public record PrivateFile(InputStream content, long size) {
     }
 
     /** @param publicUrl 업로드한 뒤 읽을 주소. 공개하지 않는 용도면 null */

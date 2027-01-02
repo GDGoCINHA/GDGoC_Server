@@ -7,6 +7,8 @@ import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberM
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.PAYMENT_MARKED_INCOMPLETE_SUCCESS;
 import static inha.gdgoc.domain.recruit.member.controller.message.RecruitMemberMessage.STAFF_LIST_RETRIEVED_SUCCESS;
 
+import inha.gdgoc.domain.recruit.form.controller.RecruitFileResponses;
+import inha.gdgoc.domain.recruit.form.service.RecruitFileService;
 import inha.gdgoc.domain.recruit.member.dto.request.PaymentUpdateRequest;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberPeriodResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryResponse;
@@ -41,6 +43,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.http.MediaType;
+import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -79,6 +82,7 @@ public class RecruitMemberController {
     private final StaffMemberService staffMemberService;
     private final RecruitMemberPeriodService recruitMemberPeriodService;
     private final AccessGuard accessGuard;
+    private final RecruitFileService recruitFileService;
 
     public record ProofFilePresignedUploadRequest(
             @NotBlank String fileName,
@@ -162,6 +166,18 @@ public class RecruitMemberController {
         return ResponseEntity.ok(ApiResponse.ok(MEMBER_RETRIEVED_SUCCESS, response));
     }
 
+    @Operation(summary = "나의 부원 지원서 첨부 파일", security = {@SecurityRequirement(name = "BearerAuth")})
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/applications/me/files/{fileId}")
+    public ResponseEntity<Resource> getMyApplicationFile(
+            @AuthenticationPrincipal CustomUserDetails me,
+            @PathVariable String fileId
+    ) {
+        List<String> files = recruitMemberService.findMyStoredFiles(me.getUserId());
+
+        return RecruitFileResponses.original(recruitFileService.open(files, fileId));
+    }
+
     @Operation(
             summary = "부원 지원서가 없는 이번 학기 운영진 조회",
             description = "지원자 목록에 나오지 않는 CORE·LEAD·ORGANIZER 입니다. 이름순으로 전부 반환합니다.",
@@ -206,6 +222,20 @@ public class RecruitMemberController {
                 recruitMemberService.findSpecifiedMember(memberId, canViewArchived(me));
 
         return ResponseEntity.ok(ApiResponse.ok(MEMBER_RETRIEVED_SUCCESS, response));
+    }
+
+    @Operation(summary = "부원 지원서 첨부 파일", security = {@SecurityRequirement(name = "BearerAuth")})
+    @PreAuthorize(CORE_OR_HIGHER_RULE)
+    @AuditAction("부원 지원서 첨부 파일 열람")
+    @GetMapping("/{memberId}/files/{fileId}")
+    public ResponseEntity<Resource> getMemberFile(
+            @AuthenticationPrincipal CustomUserDetails me,
+            @PathVariable Long memberId,
+            @PathVariable String fileId
+    ) {
+        List<String> files = recruitMemberService.findStoredFiles(memberId, canViewArchived(me));
+
+        return RecruitFileResponses.original(recruitFileService.open(files, fileId));
     }
 
     @Operation(
