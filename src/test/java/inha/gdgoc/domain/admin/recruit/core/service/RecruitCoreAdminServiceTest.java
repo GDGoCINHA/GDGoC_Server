@@ -16,6 +16,7 @@ import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
+import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.form.service.RecruitFileService;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.semester.service.CurrentSemesterService;
@@ -60,20 +61,17 @@ class RecruitCoreAdminServiceTest {
             interviewerRepository);
     }
 
-    // 관리자 상세 조회가 S3 키를 그대로 내려주면 대시보드의 <a href> 가 상대 경로가 되어
-    // 첨부 파일이 열리지 않는다. 본인 조회(RecruitCoreApplicationService) 는 변환하는데
-    // 관리자 경로만 빠져 있었다.
+    // 키에는 올린 사람의 번호가 들어 있고, 주소를 주면 로그인하지 않고도 열 수 있다.
     @Test
-    void getApplicationDetail_convertsS3KeyToUrl() {
-        String key = "user/12/recruitCore/3f9a-resume.pdf";
-        String url = "https://bucket.s3.ap-northeast-2.amazonaws.com/" + key;
+    void getApplicationDetail_describesFilesWithoutKeyOrUrl() {
+        String key = "user/12/recruit/core/123e4567-e89b-12d3-a456-426614174000-resume.pdf";
         RecruitCoreApplication application = createApplication(300L, createUser(1L), List.of(key));
         when(repository.findById(300L)).thenReturn(Optional.of(application));
-        when(s3Service.getPrivateFileUrl(key)).thenReturn(url);
 
         RecruitCoreApplicantDetailResponse response = adminService.getApplicationDetail(300L, 9L);
 
-        assertThat(response.fileUrls()).containsExactly(url);
+        assertThat(response.files())
+            .containsExactly(new RecruitAnswerFile(RecruitAnswerFile.idOf(key), "resume.pdf", null));
     }
 
     @Test

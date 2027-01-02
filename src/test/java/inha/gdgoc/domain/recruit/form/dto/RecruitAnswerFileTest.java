@@ -18,12 +18,12 @@ class RecruitAnswerFileTest {
         "https://bucket.example.com/a/" + UUID_PREFIX + "%EB%82%B4+%20a.pdf?v=1, 내+ a.pdf",
     })
     void 키에서_올린_파일의_이름만_꺼낸다(String stored, String name) {
-        assertThat(RecruitAnswerFile.of(stored, null, false).name()).isEqualTo(name);
+        assertThat(RecruitAnswerFile.of(stored, false).name()).isEqualTo(name);
     }
 
     @Test
     void 자모로_풀린_한글_이름을_합친다() {
-        assertThat(RecruitAnswerFile.of("a/\u1112\u1161\u11ab.pdf", null, false).name()).isEqualTo("한.pdf");
+        assertThat(RecruitAnswerFile.of("a/\u1112\u1161\u11ab.pdf", false).name()).isEqualTo("한.pdf");
     }
 
     @Test
@@ -39,7 +39,7 @@ class RecruitAnswerFileTest {
     void 우리_버킷에_없는_파일만_바깥_주소를_준다() {
         String foreign = "https://cdn.example.com/legacy.pdf";
 
-        assertThat(RecruitAnswerFile.of(foreign, foreign, true).externalUrl()).isEqualTo(foreign);
-        assertThat(RecruitAnswerFile.of("user/7/a.pdf", "https://signed", false).externalUrl()).isNull();
+        assertThat(RecruitAnswerFile.of(foreign, true).externalUrl()).isEqualTo(foreign);
+        assertThat(RecruitAnswerFile.of("user/7/a.pdf", false).externalUrl()).isNull();
     }
 }

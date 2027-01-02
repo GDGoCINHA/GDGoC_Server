@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
+import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.member.dto.response.AnswerResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
 import inha.gdgoc.domain.recruit.member.entity.RecruitMember;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
 import inha.gdgoc.domain.recruit.member.enums.EnrolledClassification;
 import inha.gdgoc.domain.recruit.member.enums.Gender;
+import inha.gdgoc.domain.recruit.member.enums.InputType;
 import inha.gdgoc.domain.recruit.member.exception.RecruitMemberErrorCode;
 import inha.gdgoc.domain.recruit.member.exception.RecruitMemberException;
 import inha.gdgoc.domain.recruit.member.repository.RecruitMemberRepository;
@@ -116,17 +118,18 @@ class RecruitMemberApplicationLimitTest {
     }
 
     @Test
-    void 증빙_파일은_만료되는_서명_URL로만_내려준다() {
+    void 증빙_파일은_답변이_아니라_파일_정보로만_내려준다() {
         User account = userRepository.save(user("hong@inha.edu"));
-        String key = S3KeyType.recruitMember.prefixOf(account.getId()) + "uuid-a.pdf";
-        when(s3Service.getPrivateFileUrl(key)).thenReturn("https://signed");
+        String key = S3KeyType.recruitMember.prefixOf(account.getId())
+            + "123e4567-e89b-12d3-a456-426614174000-a.pdf";
 
         applyWithProof(account, key);
 
-        assertThat(recruitMemberService.findMyApplication(account.getId()).answers().answers())
-            .extracting(AnswerResponse::responseValue)
-            .contains("https://signed")
-            .doesNotContain(key);
+        SpecifiedMemberResponse response = recruitMemberService.findMyApplication(account.getId());
+        assertThat(response.proofFile())
+            .isEqualTo(new RecruitAnswerFile(RecruitAnswerFile.idOf(key), "a.pdf", null));
+        assertThat(response.answers().answers())
+            .extracting(AnswerResponse::inputType).doesNotContain(InputType.PROOF_FILE);
     }
 
     @SuppressWarnings("unchecked")

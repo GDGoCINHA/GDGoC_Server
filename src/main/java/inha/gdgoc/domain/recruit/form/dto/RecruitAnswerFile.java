@@ -12,10 +12,9 @@ import java.util.regex.Pattern;
  * 지원서에 붙은 파일 하나. 지원서에는 S3 키만 저장한다.
  *
  * @param id 이 지원서 안에서 파일을 가리키는 값. 키에는 올린 사람의 번호가 들어 있어 그대로 내보내지 않는다
- * @param url 짧은 서명 주소. 파일을 id 로 여는 화면이 모두 배포되면 없앤다 (#454)
  * @param externalUrl 우리 버킷에 없는 옛 파일의 주소. 우리가 전달할 수 없어 링크로만 연다. 보통은 null
  */
-public record RecruitAnswerFile(String id, String name, String url, String externalUrl) {
+public record RecruitAnswerFile(String id, String name, String externalUrl) {
 
     private static final int ID_BYTES = 16;
 
@@ -23,8 +22,8 @@ public record RecruitAnswerFile(String id, String name, String url, String exter
     private static final Pattern KEY_NAME_PREFIX = Pattern.compile("^[0-9a-fA-F-]{36}-(?=.)");
 
     /** @param stored S3 키, 또는 과거 데이터처럼 전체 URL */
-    public static RecruitAnswerFile of(String stored, String url, boolean external) {
-        return new RecruitAnswerFile(idOf(stored), nameOf(stored), url, external ? stored : null);
+    public static RecruitAnswerFile of(String stored, boolean external) {
+        return new RecruitAnswerFile(idOf(stored), nameOf(stored), external ? stored : null);
     }
 
     public static String idOf(String stored) {

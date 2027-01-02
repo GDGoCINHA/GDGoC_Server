@@ -136,29 +136,6 @@ class ResourceServiceTest {
                 .startsWith("user/7/club/");
     }
 
-    @Test
-    void privateFileUrl_isSignedAndExpires() {
-        assertThat(s3Service.getPrivateFileUrl("user/7/recruit/core/a.pdf"))
-                .contains("user/7/recruit/core/a.pdf", "X-Amz-Signature=", "X-Amz-Expires=600");
-    }
-
-    /** 예전 부원 지원서는 키가 아니라 전체 URL 로 저장돼 있다. */
-    @Test
-    void privateFileUrl_signsLegacyUrlOfOurBucket() {
-        String key = "user/0/recruit/member/uuid-내 증빙+1.pdf";
-
-        String fromLegacy = s3Service.getPrivateFileUrl(s3Service.getPublicFileUrl(key));
-
-        assertThat(fromLegacy).contains("X-Amz-Signature=");
-        assertThat(fromLegacy.split("\\?")[0]).isEqualTo(s3Service.getPrivateFileUrl(key).split("\\?")[0]);
-    }
-
-    @Test
-    void privateFileUrl_keepsForeignUrl() {
-        assertThat(s3Service.getPrivateFileUrl("https://cdn.example.com/legacy.pdf"))
-                .isEqualTo("https://cdn.example.com/legacy.pdf");
-    }
-
     @ParameterizedTest
     @CsvSource({
         "user/7/recruit/core/a b.pdf, user/7/recruit/core/a b.pdf",
@@ -188,14 +165,13 @@ class ResourceServiceTest {
         }
     }
 
-    /** CDN 을 켜도 예전 지원서의 S3 전체 주소는 계속 서명돼야 한다. */
+    /** CDN 을 켜도 예전 지원서의 S3 전체 주소는 우리 파일로 봐야 한다. */
     @Test
-    void privateFileUrl_signsLegacyS3UrlWhenCdnIsSet() {
+    void foreignUrl_excludesOurBucketEvenWhenCdnIsSet() {
         properties.setPublicBaseUrl(CDN_BASE);
 
-        assertThat(s3Service.getPrivateFileUrl(S3_BASE + "/user/0/recruit/member/a.pdf"))
-                .startsWith(S3_BASE + "/user/0/recruit/member/a.pdf?")
-                .contains("X-Amz-Signature=");
+        assertThat(s3Service.isForeignUrl(S3_BASE + "/user/0/recruit/member/a.pdf")).isFalse();
+        assertThat(s3Service.isForeignUrl("https://cdn.example.com/legacy.pdf")).isTrue();
     }
 
     @ParameterizedTest

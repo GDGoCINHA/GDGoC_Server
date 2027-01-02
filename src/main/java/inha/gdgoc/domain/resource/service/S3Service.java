@@ -27,15 +27,12 @@ import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 @Service
 @RequiredArgsConstructor
 public class S3Service {
-
-    private static final Duration PRIVATE_URL_TTL = Duration.ofMinutes(10);
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
@@ -102,26 +99,6 @@ public class S3Service {
         return s3Client.utilities()
             .getUrl(GetUrlRequest.builder().bucket(s3Properties.getBucket()).key(key).build())
             .toExternalForm();
-    }
-
-    /**
-     * 개인정보가 담긴 파일(지원서·증빙)을 여는 짧은 서명 URL. 만료되므로 저장하지 말고 응답을 만들 때마다 부른다.
-     *
-     * @param stored S3 키, 또는 과거 데이터처럼 전체 URL. 우리 버킷이 아닌 URL 은 그대로 돌려준다
-     */
-    public String getPrivateFileUrl(String stored) {
-        if (isForeignUrl(stored)) {
-            return stored;
-        }
-        GetObjectRequest getReq = GetObjectRequest.builder()
-            .bucket(s3Properties.getBucket())
-            .key(toKey(stored))
-            .responseContentDisposition("attachment")
-            .build();
-        return s3Presigner.presignGetObject(GetObjectPresignRequest.builder()
-            .signatureDuration(PRIVATE_URL_TTL)
-            .getObjectRequest(getReq)
-            .build()).url().toExternalForm();
     }
 
     /**
