@@ -7,6 +7,7 @@ public enum ResourceErrorCode implements ErrorCode {
 
     // 400
     INVALID_FILE_KEY(HttpStatus.BAD_REQUEST, "본인이 업로드한 파일만 첨부할 수 있습니다."),
+    PRIVATE_FILE_PRESIGN_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "지원서 파일은 업로드 주소를 발급하지 않습니다."),
 
     // 415
     INVALID_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "업로드할 수 없는 파일 형식입니다."),

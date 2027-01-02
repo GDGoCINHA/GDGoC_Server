@@ -1,6 +1,7 @@
 package inha.gdgoc.domain.resource.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -12,6 +13,7 @@ import inha.gdgoc.domain.auth.service.AuthService;
 import inha.gdgoc.domain.resource.dto.request.PresignedUploadRequest;
 import inha.gdgoc.domain.resource.dto.response.PresignedUploadResponse;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
+import inha.gdgoc.domain.resource.exception.ResourceErrorCode;
 import inha.gdgoc.domain.resource.exception.ResourceException;
 import inha.gdgoc.global.config.s3.S3Properties;
 import inha.gdgoc.global.exception.BusinessException;
@@ -78,8 +80,8 @@ class ResourceServiceTest {
         "a.pdf, application/pdf, club",
         "a.zip, application/zip, recruitMember"
     })
-    void presignedUpload_rejectsDisallowedType(String name, String contentType, S3KeyType type) {
-        assertThatThrownBy(() -> presign(name, contentType, 10L, type))
+    void uploadPolicy_rejectsDisallowedType(String name, String contentType, S3KeyType type) {
+        assertThatThrownBy(() -> UploadFilePolicy.validateType(type, name, contentType))
                 .isInstanceOf(ResourceException.class);
     }
 
@@ -96,8 +98,15 @@ class ResourceServiceTest {
         "a.jpeg, image/jpeg, clubPost",
         "a.pdf, application/pdf, clubGoal"
     })
-    void presignedUpload_acceptsTypesTheWebSends(String name, String contentType, S3KeyType type) {
-        assertThat(presign(name, contentType, 10L, type).key()).startsWith("user/7/" + type.getValue() + "/");
+    void uploadPolicy_acceptsTypesTheWebSends(String name, String contentType, S3KeyType type) {
+        assertThatCode(() -> UploadFilePolicy.validateType(type, name, contentType)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void presignedUpload_appliesPolicyAndKeepsOwnerInKey() {
+        assertThatThrownBy(() -> presign("a.html", "text/html", 10L, S3KeyType.boardFree))
+                .isInstanceOf(ResourceException.class);
+        assertThat(presign("a.png", "image/png", 10L, S3KeyType.boardFree).key()).startsWith("user/7/board/free/");
     }
 
     /** 크기를 서명하지 않으면 1바이트라고 신고하고 몇 GB 를 올릴 수 있다. */
@@ -216,13 +225,13 @@ class ResourceServiceTest {
         assertThat(response.publicUrl()).isEqualTo(CDN_BASE + "/" + response.key());
     }
 
-    /** 지원서·증빙은 개인정보라 공개 주소를 만들어 주지 않는다. */
+    /** 서명 주소로 올리면 내용을 검사할 수 없고, 제출한 뒤에도 같은 주소로 덮어쓸 수 있다. */
     @ParameterizedTest
     @EnumSource(value = S3KeyType.class, names = {"recruitCore", "recruitMember", "recruitForm"})
-    void presignedUpload_hidesPublicUrlOfRecruitFiles(S3KeyType type) {
-        properties.setPublicBaseUrl(CDN_BASE);
-
-        assertThat(presign("a.pdf", "application/pdf", 10L, type).publicUrl()).isNull();
+    void presignedUpload_rejectsRecruitFiles(S3KeyType type) {
+        assertThatThrownBy(() -> presign("a.pdf", "application/pdf", 10L, type))
+                .isInstanceOfSatisfying(ResourceException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(ResourceErrorCode.PRIVATE_FILE_PRESIGN_NOT_ALLOWED));
     }
 
     private PresignedUploadResponse presign(String name, String contentType, long size, S3KeyType type) {

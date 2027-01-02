@@ -15,7 +15,6 @@ import inha.gdgoc.domain.recruit.member.dto.response.RecruitMemberSummaryRespons
 import inha.gdgoc.domain.recruit.member.dto.response.SpecifiedMemberResponse;
 import inha.gdgoc.domain.recruit.member.dto.response.StaffMemberResponse;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
-import inha.gdgoc.domain.resource.dto.response.PresignedUploadResponse;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberPeriodService;
 import inha.gdgoc.domain.recruit.member.service.RecruitMemberService;
 import inha.gdgoc.domain.recruit.member.service.StaffMemberService;
@@ -31,10 +30,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PositiveOrZero;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -84,13 +79,6 @@ public class RecruitMemberController {
     private final AccessGuard accessGuard;
     private final RecruitFileService recruitFileService;
 
-    public record ProofFilePresignedUploadRequest(
-            @NotBlank String fileName,
-            @NotBlank String contentType,
-            @NotNull @PositiveOrZero Long fileSize
-    ) {
-    }
-
     /**
      * 부원 모집 기간. 코어의 {@code GET /api/v1/recruit/core/period} 와 같은 역할이다.
      *
@@ -130,24 +118,6 @@ public class RecruitMemberController {
         recruitMemberService.addRecruitMember(applicationRequest, file, me.getUserId());
 
         return ResponseEntity.ok(ApiResponse.ok(MEMBER_SAVE_SUCCESS));
-    }
-
-    /** 증빙 파일도 지원의 일부다. 기간 밖에 업로드 URL 만 받아두는 길을 열어두지 않는다. */
-    @PreAuthorize("isAuthenticated()")
-    @PostMapping("/apply/proof-file/presigned-upload")
-    public ResponseEntity<ApiResponse<PresignedUploadResponse, Void>> createProofFilePresignedUpload(
-            @AuthenticationPrincipal CustomUserDetails me,
-            @Valid @RequestBody ProofFilePresignedUploadRequest request
-    ) {
-        recruitMemberPeriodService.validateOpen();
-        PresignedUploadResponse response = recruitMemberService.createProofFilePresignedUpload(
-                me.getUserId(),
-                request.fileName(),
-                request.contentType(),
-                request.fileSize()
-        );
-
-        return ResponseEntity.ok(ApiResponse.ok("증빙 파일 업로드 URL을 발급했습니다.", response));
     }
 
     /**
