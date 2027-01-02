@@ -23,10 +23,10 @@ import inha.gdgoc.domain.recruit.core.exception.RecruitCoreNotOpenException;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.form.service.RecruitDocumentService;
+import inha.gdgoc.domain.recruit.form.service.RecruitFileService;
 import inha.gdgoc.domain.resource.enums.S3KeyType;
 import inha.gdgoc.domain.resource.exception.ResourceErrorCode;
 import inha.gdgoc.domain.resource.exception.ResourceException;
-import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.user.entity.User;
 import inha.gdgoc.domain.user.enums.TeamType;
 import inha.gdgoc.domain.user.enums.UserRole;
@@ -58,7 +58,7 @@ public class RecruitCoreApplicationService {
     private final UserRepository userRepository;
     private final RecruitCoreSessionResolver recruitCoreSessionResolver;
     private final MajorNormalizer majorNormalizer;
-    private final S3Service s3Service;
+    private final RecruitFileService recruitFileService;
     private final RecruitDocumentService recruitDocumentService;
     private final Instant configuredOpenAt;
     private final Instant configuredCloseAt;
@@ -81,13 +81,13 @@ public class RecruitCoreApplicationService {
         UserRepository userRepository,
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
-        S3Service s3Service,
+        RecruitFileService recruitFileService,
         RecruitDocumentService recruitDocumentService,
         @Value("${app.recruit.core.open-at}") String openAt,
         @Value("${app.recruit.core.close-at}") String closeAt,
         RecruitPeriodOverrideReader overrideReader
     ) {
-        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service, recruitDocumentService,
+        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, recruitFileService, recruitDocumentService,
             OffsetDateTime.parse(openAt).toInstant(),
             OffsetDateTime.parse(closeAt).toInstant(),
             Clock.system(ZoneId.of("Asia/Seoul")),
@@ -100,13 +100,13 @@ public class RecruitCoreApplicationService {
         UserRepository userRepository,
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
-        S3Service s3Service,
+        RecruitFileService recruitFileService,
         RecruitDocumentService recruitDocumentService,
         Instant openAt,
         Instant closeAt,
         Clock clock
     ) {
-        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, s3Service, recruitDocumentService,
+        this(repository, userRepository, recruitCoreSessionResolver, majorNormalizer, recruitFileService, recruitDocumentService,
             openAt, closeAt, clock, RecruitPeriodOverrideReader.NONE);
     }
 
@@ -115,7 +115,7 @@ public class RecruitCoreApplicationService {
         UserRepository userRepository,
         RecruitCoreSessionResolver recruitCoreSessionResolver,
         MajorNormalizer majorNormalizer,
-        S3Service s3Service,
+        RecruitFileService recruitFileService,
         RecruitDocumentService recruitDocumentService,
         Instant openAt,
         Instant closeAt,
@@ -131,7 +131,7 @@ public class RecruitCoreApplicationService {
         this.userRepository = userRepository;
         this.recruitCoreSessionResolver = recruitCoreSessionResolver;
         this.majorNormalizer = majorNormalizer;
-        this.s3Service = s3Service;
+        this.recruitFileService = recruitFileService;
         this.recruitDocumentService = recruitDocumentService;
         this.configuredOpenAt = openAt;
         this.configuredCloseAt = closeAt;
@@ -258,16 +258,27 @@ public class RecruitCoreApplicationService {
         Long viewerId,
         UserRole viewerRole
     ) {
+        RecruitCoreApplication application = getViewableApplication(applicationId, viewerId, viewerRole);
+        // LEAD 이상이라도 본인 지원서의 심사 메모는 볼 수 없다.
+        boolean includeReview = !application.isOwnedBy(viewerId);
+        return RecruitCoreApplicantDetailResponse.from(
+            application, recruitFileService::describe, includeReview);
+    }
+
+    /** 지원서에 붙은 파일의 S3 키. 지원서를 볼 수 있는 사람만 얻는다. */
+    @Transactional(readOnly = true)
+    public List<String> getStoredFilesForViewer(Long applicationId, Long viewerId, UserRole viewerRole) {
+        return getViewableApplication(applicationId, viewerId, viewerRole).storedFiles();
+    }
+
+    /** 지원서는 본인과 LEAD 이상만 본다. */
+    private RecruitCoreApplication getViewableApplication(Long applicationId, Long viewerId, UserRole viewerRole) {
         RecruitCoreApplication application = repository.findById(applicationId)
             .orElseThrow(RecruitCoreApplicationNotFoundException::new);
-        boolean owner = application.isOwnedBy(viewerId);
-        // LEAD 이상이라도 본인 지원서의 심사 메모는 볼 수 없다.
-        boolean privileged = !owner && UserRole.hasAtLeast(viewerRole, UserRole.LEAD);
-        if (!privileged && !owner) {
+        if (!application.isOwnedBy(viewerId) && !UserRole.hasAtLeast(viewerRole, UserRole.LEAD)) {
             throw new BusinessException(GlobalErrorCode.FORBIDDEN_USER);
         }
-        return RecruitCoreApplicantDetailResponse.from(
-            application, s3Service::getPrivateFileUrl, privileged);
+        return application;
     }
 
     private static String textOf(List<RecruitFormAnswer> answers, String questionId) {

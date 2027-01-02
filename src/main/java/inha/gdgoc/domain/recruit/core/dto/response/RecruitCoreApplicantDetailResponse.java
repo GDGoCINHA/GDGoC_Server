@@ -2,12 +2,13 @@ package inha.gdgoc.domain.recruit.core.dto.response;
 
 import static inha.gdgoc.domain.recruit.form.enums.RecruitQuestionType.LONG_TEXT;
 
+import inha.gdgoc.domain.recruit.form.dto.RecruitAnswerFile;
 import inha.gdgoc.domain.recruit.form.dto.RecruitFormAnswer;
 import inha.gdgoc.domain.recruit.core.entity.RecruitCoreApplication;
 import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import java.time.Instant;
 import java.util.List;
-import java.util.function.UnaryOperator;
+import java.util.function.Function;
 
 public record RecruitCoreApplicantDetailResponse(
     Long applicationId,
@@ -21,6 +22,7 @@ public record RecruitCoreApplicantDetailResponse(
     String pledge,
     List<RecruitFormAnswer> formAnswers,
     List<String> fileUrls,
+    List<RecruitAnswerFile> files,
     RecruitCoreResultStatus resultStatus,
     RecruitCoreApplicationReviewResponse review,
     List<RecruitCorePreviousApplicationResponse> previousApplications,
@@ -28,18 +30,18 @@ public record RecruitCoreApplicantDetailResponse(
     Instant updatedAt
 ) {
 
-    // 엔티티에는 S3 키만 있다. 그대로 내려주면 링크가 열리지 않으므로 여기서 서명 주소로 바꾼다.
-    public static RecruitCoreApplicantDetailResponse from(RecruitCoreApplication entity, UnaryOperator<String> fileUrlSigner) {
-        return from(entity, fileUrlSigner, true);
+    // 엔티티에는 S3 키만 있다. 그대로 내려주지 않고 여기서 파일 정보로 바꾼다.
+    public static RecruitCoreApplicantDetailResponse from(RecruitCoreApplication entity, Function<String, RecruitAnswerFile> fileDescriber) {
+        return from(entity, fileDescriber, true);
     }
 
     /** 심사하는 사람이 보는 상세. 같은 회차의 앞 차수 지원서를 함께 알려 준다. */
     public static RecruitCoreApplicantDetailResponse forReviewer(
         RecruitCoreApplication entity,
-        UnaryOperator<String> fileUrlSigner,
+        Function<String, RecruitAnswerFile> fileDescriber,
         List<RecruitCorePreviousApplicationResponse> previousApplications
     ) {
-        return build(entity, fileUrlSigner, true, previousApplications);
+        return build(entity, fileDescriber, true, previousApplications);
     }
 
     /**
@@ -51,10 +53,10 @@ public record RecruitCoreApplicantDetailResponse(
      */
     public static RecruitCoreApplicantDetailResponse from(
         RecruitCoreApplication entity,
-        UnaryOperator<String> fileUrlSigner,
+        Function<String, RecruitAnswerFile> fileDescriber,
         boolean includeReview
     ) {
-        return build(entity, fileUrlSigner, includeReview, List.of());
+        return build(entity, fileDescriber, includeReview, List.of());
     }
 
     /** 양식을 고칠 수 있기 전에 낸 지원서는 그때의 고정 질문으로 돌려준다. */
@@ -71,10 +73,13 @@ public record RecruitCoreApplicantDetailResponse(
 
     private static RecruitCoreApplicantDetailResponse build(
         RecruitCoreApplication entity,
-        UnaryOperator<String> fileUrlSigner,
+        Function<String, RecruitAnswerFile> fileDescriber,
         boolean includeReview,
         List<RecruitCorePreviousApplicationResponse> previousApplications
     ) {
+        List<RecruitAnswerFile> files = entity.getFileUrls() == null
+            ? List.of()
+            : entity.getFileUrls().stream().map(fileDescriber).toList();
         return new RecruitCoreApplicantDetailResponse(
             entity.getId(),
             entity.getSession(),
@@ -85,10 +90,9 @@ public record RecruitCoreApplicantDetailResponse(
             entity.getWish(),
             entity.getStrengths(),
             entity.getPledge(),
-            RecruitFormAnswer.withFileLinks(formAnswersOf(entity), fileUrlSigner),
-            entity.getFileUrls() == null
-                ? List.of()
-                : entity.getFileUrls().stream().map(fileUrlSigner).toList(),
+            RecruitFormAnswer.withFiles(formAnswersOf(entity), fileDescriber),
+            files.stream().map(RecruitAnswerFile::url).toList(),
+            files,
             entity.getResultStatus(),
             includeReview ? RecruitCoreApplicationReviewResponse.from(entity) : null,
             previousApplications,

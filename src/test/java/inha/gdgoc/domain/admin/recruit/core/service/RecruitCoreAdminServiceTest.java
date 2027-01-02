@@ -16,6 +16,7 @@ import inha.gdgoc.domain.recruit.core.enums.RecruitCoreResultStatus;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreApplicationRepository;
 import inha.gdgoc.domain.recruit.core.repository.RecruitCoreInterviewerRepository;
 import inha.gdgoc.domain.recruit.member.enums.AdmissionSemester;
+import inha.gdgoc.domain.recruit.form.service.RecruitFileService;
 import inha.gdgoc.domain.resource.service.S3Service;
 import inha.gdgoc.domain.semester.service.CurrentSemesterService;
 import inha.gdgoc.domain.user.entity.User;
@@ -55,7 +56,7 @@ class RecruitCoreAdminServiceTest {
     @BeforeEach
     void setUp() {
         adminService = new RecruitCoreAdminService(
-            repository, s3Service, new RecruitCoreReviewAccess(repository, currentSemesterService),
+            repository, new RecruitFileService(s3Service), new RecruitCoreReviewAccess(repository, currentSemesterService),
             interviewerRepository);
     }
 
